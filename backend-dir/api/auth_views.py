@@ -7,14 +7,14 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts.models import UserProfile
-from accounts.serializers import  UserRegisterSerializer, UserSerializer
+from accounts.serializers import UserRegisterSerializer, UserSerializer
 
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        serializer =  UserRegisterSerializer(data=request.data)
+        serializer = UserRegisterSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()
             return Response(

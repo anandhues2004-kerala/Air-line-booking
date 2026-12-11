@@ -18,7 +18,7 @@ class BookingView(APIView):
     def get(self, request):
         bookings = (
             Booking.objects.filter(user=request.user)
-            .select_related("flight", "seat", "user")
+            .select_related("flight", "seat", "seat__seat_category", "user")
             .order_by("-booking_time")
         )
         serializer = BookingSerializer(bookings, many=True)
@@ -32,10 +32,13 @@ class BookingView(APIView):
         try:
             with transaction.atomic():
                 try:
-                    seat = Seat.objects.select_for_update().get(id=seat_id)
+                    seat = Seat.objects.select_for_update().select_related(
+                        "flight", "seat_category"
+                    ).get(id=seat_id)
                 except Seat.DoesNotExist:
                     return Response({"error": "Invalid Seat ID."}, status=status.HTTP_400_BAD_REQUEST)
 
+                # Release stale 10-minute unpaid holds so seats don't stay stuck
                 stale_cutoff = timezone.now() - timedelta(minutes=10)
                 stale_bookings = Booking.objects.select_for_update().filter(
                     seat=seat,
@@ -85,9 +88,9 @@ class BookingDetailView(APIView):
 
     def get(self, request, pk):
         try:
-            booking = Booking.objects.select_related("flight", "seat", "user").get(
-                pk=pk,
-                user=request.user,
+            booking = (
+                Booking.objects.select_related("flight", "seat", "seat__seat_category", "user")
+                .get(pk=pk, user=request.user)
             )
         except Booking.DoesNotExist:
             return Response({"error": "Booking not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -100,12 +103,6 @@ class BookingDetailView(APIView):
                 booking = Booking.objects.select_for_update().get(pk=pk, user=request.user)
             except Booking.DoesNotExist:
                 return Response({"error": "Booking not found."}, status=status.HTTP_404_NOT_FOUND)
-
-            if booking.payment_status == "PAID" or booking.booking_status == "CONFIRMED":
-                return Response(
-                    {"error": "Confirmed/paid bookings cannot be cancelled here."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
 
             booking.booking_status = "CANCELLED"
             booking.save(update_fields=["booking_status"])
