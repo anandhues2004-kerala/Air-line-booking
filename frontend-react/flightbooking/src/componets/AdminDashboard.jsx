@@ -1,6 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import axiosInstance from "../axiosinstance";
 
+const SEAT_CATEGORIES = [
+  { value: "ECONOMY", label: "ECONOMY" },
+  { value: "BUSINESS", label: "BUSINESS" },
+  { value: "FIRST", label: "FIRST" },
+];
+
+const FLIGHT_STATUSES = ["SCHEDULED", "DEPARTED", "CANCELLED"];
+
+const PAID_STATUSES = new Set([
+  "PAID",
+  "CAPTURED",
+  "SUCCESS",
+  "SUCCESSFUL",
+  "COMPLETED",
+  "VERIFIED",
+]);
+
 function extractList(data, keys = []) {
   if (Array.isArray(data)) return data;
   if (data && typeof data === "object") {
@@ -12,15 +29,21 @@ function extractList(data, keys = []) {
 }
 
 function formatApiError(err, fallback) {
-  const status = err.response?.status;
-  const data = err.response?.data;
+  const status = err?.response?.status;
+  const data = err?.response?.data;
   let detail = "";
 
   if (typeof data === "string") {
-    const isHtml = /<!doctype html|<html/i.test(data);
-    detail = isHtml ? "" : data.trim();
+    detail = /<!doctype html|<html/i.test(data) ? "" : data.trim();
+  } else if (data && typeof data === "object") {
+    detail =
+      data.detail ||
+      data.error ||
+      Object.entries(data)
+        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
+        .join(" | ");
   } else {
-    detail = data?.detail || data?.error || err.message || "";
+    detail = err?.message || "";
   }
 
   return status ? `[${status}] ${detail || fallback}` : detail || fallback;
@@ -28,8 +51,10 @@ function formatApiError(err, fallback) {
 
 function isPaymentPaid(item) {
   if (typeof item?.is_paid === "boolean") return item.is_paid;
-  const s = String(item?.status || item?.payment_status || "").trim().toUpperCase();
-  return ["PAID", "CAPTURED", "SUCCESS", "SUCCESSFUL", "COMPLETED", "VERIFIED"].includes(s);
+  const s = String(item?.status || item?.payment_status || "")
+    .trim()
+    .toUpperCase();
+  return PAID_STATUSES.has(s);
 }
 
 function parseDateSafe(value) {
@@ -57,25 +82,190 @@ function formatINR(num) {
   })}`;
 }
 
+function formatCategoryDisplay(code) {
+  const normalized = String(code || "ECONOMY").toUpperCase();
+  if (normalized === "FIRST" || normalized === "FIRST_CLASS") return "First Class";
+  if (normalized === "BUSINESS") return "Business";
+  return "Economy";
+}
+
+function buildSeatsFromFlights(flights) {
+  const rows = [];
+  for (const flight of flights) {
+    const flightLabel = `${flight.flight_name || "Flight"} (${flight.origin || ""} → ${flight.destination || ""})`;
+    const categories = Array.isArray(flight.seat_categories)
+      ? flight.seat_categories
+      : [];
+    const catMap = new Map(
+      categories.map((c) => [String(c.category || "").toUpperCase(), c])
+    );
+
+    for (const seat of Array.isArray(flight.seats) ? flight.seats : []) {
+      const catCode = String(
+        seat.category || seat.seat_category?.category || "ECONOMY"
+      ).toUpperCase();
+      const catMeta = catMap.get(catCode);
+
+      rows.push({
+        id: seat.id,
+        flight_id: flight.id,
+        flight_label: flightLabel,
+        seat_number: seat.seat_number || "—",
+        category_code: catCode,
+        category_display:
+          seat.category_display ||
+          catMeta?.category_display ||
+          formatCategoryDisplay(catCode),
+        price: Number(seat.price ?? catMeta?.price ?? flight.price ?? 0) || 0,
+        seat_count: catMeta?.seat_count ?? null,
+        is_booked: Boolean(seat.is_booked),
+      });
+    }
+  }
+  return rows.sort((a, b) => Number(b.id) - Number(a.id));
+}
+
+function AddSeatCard({
+  flights,
+  seatForm,
+  setSeatForm,
+  submittingSeat,
+  onSubmit,
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Add Seat with Category
+          </h2>
+          <p className="text-xs text-slate-500">
+            Add single or comma-separated seat numbers or generate seats by count.
+          </p>
+        </div>
+        <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          Seat Inventory
+        </span>
+      </div>
+
+      <form
+        onSubmit={onSubmit}
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"
+      >
+        <select
+          value={seatForm.flight_id}
+          onChange={(e) =>
+            setSeatForm((prev) => ({ ...prev, flight_id: e.target.value }))
+          }
+          required
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+        >
+          {flights.length === 0 ? (
+            <option value="">No flights</option>
+          ) : (
+            flights.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.flight_name} ({f.origin} → {f.destination})
+              </option>
+            ))
+          )}
+        </select>
+
+        <select
+          value={seatForm.seat_category}
+          onChange={(e) =>
+            setSeatForm((prev) => ({ ...prev, seat_category: e.target.value }))
+          }
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+        >
+          {SEAT_CATEGORIES.map((cat) => (
+            <option key={cat.value} value={cat.value}>
+              {cat.label}
+            </option>
+          ))}
+        </select>
+
+        <input
+          placeholder="Seat No. (e.g. A1, A2)"
+          value={seatForm.seat_number}
+          onChange={(e) =>
+            setSeatForm((prev) => ({ ...prev, seat_number: e.target.value }))
+          }
+          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+        />
+
+        <input
+          type="number"
+          min="1"
+          max="100"
+          placeholder="Seat Count"
+          value={seatForm.seat_count}
+          disabled={Boolean(seatForm.seat_number.trim())}
+          onChange={(e) =>
+            setSeatForm((prev) => ({ ...prev, seat_count: e.target.value }))
+          }
+          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 disabled:bg-slate-100 focus:border-indigo-500 focus:outline-none"
+        />
+
+        <input
+          type="number"
+          step="0.01"
+          placeholder="Price ₹"
+          value={seatForm.price}
+          onChange={(e) =>
+            setSeatForm((prev) => ({ ...prev, price: e.target.value }))
+          }
+          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+        />
+
+        <button
+          type="submit"
+          disabled={submittingSeat || flights.length === 0}
+          className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition cursor-pointer"
+        >
+          {submittingSeat ? "Adding..." : "Add Seat"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState("USERS"); // USERS | FLIGHTS | BOOKINGS | PAYMENTS
+  const [activeTab, setActiveTab] = useState("USERS");
   const [search, setSearch] = useState("");
   const [pendingUsers, setPendingUsers] = useState([]);
   const [flights, setFlights] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [payments, setPayments] = useState([]);
+
+  const [bookedFilter, setBookedFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [flightFilter, setFlightFilter] = useState("ALL");
+  const [selectedSeatId, setSelectedSeatId] = useState(null);
+
   const [flightForm, setFlightForm] = useState({
     flight_name: "",
     origin: "",
     destination: "",
     travel_date: "",
+    departure_time: "",
+  });
+
+  const [seatForm, setSeatForm] = useState({
+    flight_id: "",
+    seat_category: "ECONOMY",
+    seat_number: "",
+    seat_count: "1",
     price: "",
   });
+
   const [statusMsg, setStatusMsg] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [submittingFlight, setSubmittingFlight] = useState(false);
+  const [submittingSeat, setSubmittingSeat] = useState(false);
   const [deletingFlightId, setDeletingFlightId] = useState(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const loadAdminData = async () => {
     setLoading(true);
@@ -87,10 +277,17 @@ export default function AdminDashboard() {
         axiosInstance.get("/admin/bookings/"),
         axiosInstance.get("/admin/payments/"),
       ]);
+      const flightList = extractList(flightsRes.data, ["flights"]);
       setPendingUsers(extractList(usersRes.data, ["pending_users", "users"]));
-      setFlights(extractList(flightsRes.data, ["flights"]));
+      setFlights(flightList);
       setBookings(extractList(bookingsRes.data, ["bookings"]));
       setPayments(extractList(paymentsRes.data, ["payments"]));
+
+      setSeatForm((prev) => ({
+        ...prev,
+        flight_id:
+          prev.flight_id || (flightList[0]?.id ? String(flightList[0].id) : ""),
+      }));
     } catch (err) {
       setError(
         formatApiError(
@@ -106,6 +303,8 @@ export default function AdminDashboard() {
   useEffect(() => {
     loadAdminData();
   }, []);
+
+  const seats = useMemo(() => buildSeatsFromFlights(flights), [flights]);
 
   const handleUserDecision = async (userId, action) => {
     setError("");
@@ -127,24 +326,148 @@ export default function AdminDashboard() {
     setStatusMsg("");
     setSubmittingFlight(true);
     try {
-      const res = await axiosInstance.post("/admin/flights/", {
-        ...flightForm,
+      const payload = {
+        flight_name: flightForm.flight_name.trim(),
         origin: flightForm.origin.trim().toUpperCase(),
         destination: flightForm.destination.trim().toUpperCase(),
-      });
-      setFlights((prev) => [res.data, ...prev]);
+        travel_date: flightForm.travel_date,
+        ...(flightForm.departure_time
+          ? { departure_time: flightForm.departure_time }
+          : {}),
+      };
+      const res = await axiosInstance.post("/admin/flights/", payload);
+      const created = res.data;
+      setFlights((prev) => [created, ...prev]);
+      if (created?.id) {
+        setSeatForm((prev) => ({ ...prev, flight_id: String(created.id) }));
+      }
       setFlightForm({
         flight_name: "",
         origin: "",
         destination: "",
         travel_date: "",
-        price: "",
+        departure_time: "",
       });
       setStatusMsg("New flight added successfully.");
     } catch (err) {
       setError(formatApiError(err, "Could not create flight."));
     } finally {
       setSubmittingFlight(false);
+    }
+  };
+
+  const handleAddSeatWithCategory = async (e) => {
+    e.preventDefault();
+    setError("");
+    setStatusMsg("");
+
+    const flightId = Number(seatForm.flight_id);
+    if (!flightId) {
+      setError("Please select a flight.");
+      return;
+    }
+
+    const rawSeats = seatForm.seat_number
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+
+    const countNum = Number(seatForm.seat_count);
+    const hasPrice = seatForm.price !== "";
+    const parsedPrice = hasPrice ? Number(seatForm.price) : undefined;
+
+    if (rawSeats.length === 0 && (!Number.isInteger(countNum) || countNum < 1)) {
+      setError(
+        "Enter seat number(s) (e.g. A1, A2) or a seat count of 1 or more."
+      );
+      return;
+    }
+
+    if (hasPrice && (!Number.isFinite(parsedPrice) || parsedPrice <= 0)) {
+      setError("Seat price must be a positive number.");
+      return;
+    }
+
+    const payload = {
+      flight: flightId,
+      flight_id: flightId,
+      seat_category: seatForm.seat_category,
+      category: seatForm.seat_category,
+      ...(rawSeats.length > 0
+        ? { seat_numbers: rawSeats }
+        : { seat_count: countNum }),
+      ...(hasPrice ? { price: parsedPrice, fare: parsedPrice } : {}),
+    };
+
+    setSubmittingSeat(true);
+    try {
+      let res;
+      try {
+        res = await axiosInstance.post(
+          `/admin/flights/${flightId}/seats/`,
+          payload
+        );
+      } catch (firstErr) {
+        if (firstErr?.response?.status === 404) {
+          res = await axiosInstance.post("/admin/seats/", payload);
+        } else {
+          throw firstErr;
+        }
+      }
+
+      if (res?.data?.flight) {
+        setFlights((prev) =>
+          prev.map((f) => (f.id === flightId ? res.data.flight : f))
+        );
+      } else {
+        await loadAdminData();
+      }
+
+      setStatusMsg(
+        res?.data?.message ||
+          (rawSeats.length > 0
+            ? `Added seat(s) ${rawSeats.join(", ")} (${seatForm.seat_category}) to flight #${flightId}.`
+            : `Added ${countNum} ${seatForm.seat_category} seat(s) to flight #${flightId}.`)
+      );
+      setSeatForm((prev) => ({
+        ...prev,
+        seat_number: "",
+        seat_count: "1",
+        price: "",
+      }));
+    } catch (err) {
+      setError(formatApiError(err, "Could not add seat with category."));
+    } finally {
+      setSubmittingSeat(false);
+    }
+  };
+
+  const handleFlightStatusChange = async (flightId, nextStatus) => {
+    setError("");
+    setStatusMsg("");
+    setUpdatingStatusId(flightId);
+    try {
+      const res = await axiosInstance.patch(
+        `/admin/flights/${flightId}/status/`,
+        { status: nextStatus }
+      );
+      const updated = res.data || {};
+      setFlights((prev) =>
+        prev.map((f) => (f.id === flightId ? { ...f, ...updated } : f))
+      );
+
+      if (nextStatus === "CANCELLED") {
+        await loadAdminData();
+        setStatusMsg(
+          `Flight #${flightId} cancelled. Cancelled bookings: ${updated.cancelled_bookings ?? 0}, Refunds issued: ${updated.refunds_created ?? 0}.`
+        );
+      } else {
+        setStatusMsg(`Flight #${flightId} status updated to ${nextStatus}.`);
+      }
+    } catch (err) {
+      setError(formatApiError(err, "Could not update flight status."));
+    } finally {
+      setUpdatingStatusId(null);
     }
   };
 
@@ -174,29 +497,33 @@ export default function AdminDashboard() {
       d.getFullYear() === curYear &&
       d.getMonth() === curMonth &&
       d.getDate() === curDay;
-
     const sameMonth = (d) =>
       d && d.getFullYear() === curYear && d.getMonth() === curMonth;
-
     const sameYear = (d) => d && d.getFullYear() === curYear;
 
     const activeBookings = bookings.filter(
-      (b) => String(b.booking_status || "").toUpperCase() !== "CANCELLED"
+      (b) =>
+        !["CANCELLED", "CANCELLED_BY_AIRLINE"].includes(
+          String(b.booking_status || "").toUpperCase()
+        )
     );
+    const paidPayments = payments.filter(isPaymentPaid);
 
-    const countBookings = (predicate) =>
-      activeBookings.filter((b) => predicate(parseDateSafe(b.created_at))).length;
-
-    const paidPayments = payments.filter((p) => isPaymentPaid(p));
     const sumPaid = (predicate) =>
       paidPayments
         .filter((p) => predicate(parseDateSafe(p.created_at)))
         .reduce((acc, p) => acc + Number(p.amount || 0), 0);
 
     return {
-      dailyBookings: countBookings(sameDay),
-      monthlyBookings: countBookings(sameMonth),
-      yearlyBookings: countBookings(sameYear),
+      dailyBookings: activeBookings.filter((b) =>
+        sameDay(parseDateSafe(b.created_at))
+      ).length,
+      monthlyBookings: activeBookings.filter((b) =>
+        sameMonth(parseDateSafe(b.created_at))
+      ).length,
+      yearlyBookings: activeBookings.filter((b) =>
+        sameYear(parseDateSafe(b.created_at))
+      ).length,
       dailyAmount: sumPaid(sameDay),
       monthlyAmount: sumPaid(sameMonth),
       yearlyAmount: sumPaid(sameYear),
@@ -207,8 +534,9 @@ export default function AdminDashboard() {
     };
   }, [bookings, payments]);
 
+  const q = search.trim().toLowerCase();
+
   const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
     if (!q) return pendingUsers;
     return pendingUsers.filter(
       (u) =>
@@ -216,21 +544,45 @@ export default function AdminDashboard() {
         u.email?.toLowerCase().includes(q) ||
         String(u.phone || "").toLowerCase().includes(q)
     );
-  }, [pendingUsers, search]);
+  }, [pendingUsers, q]);
 
   const filteredFlights = useMemo(() => {
-    const q = search.trim().toLowerCase();
     if (!q) return flights;
     return flights.filter(
       (f) =>
         f.flight_name?.toLowerCase().includes(q) ||
         f.origin?.toLowerCase().includes(q) ||
-        f.destination?.toLowerCase().includes(q)
+        f.destination?.toLowerCase().includes(q) ||
+        String(f.status || "").toLowerCase().includes(q)
     );
-  }, [flights, search]);
+  }, [flights, q]);
+
+  const filteredSeats = useMemo(() => {
+    return seats.filter((s) => {
+      if (bookedFilter === "YES" && !s.is_booked) return false;
+      if (bookedFilter === "NO" && s.is_booked) return false;
+      if (categoryFilter !== "ALL" && s.category_code !== categoryFilter) {
+        return false;
+      }
+      if (flightFilter !== "ALL" && String(s.flight_id) !== String(flightFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(s.id).includes(q) ||
+        s.flight_label.toLowerCase().includes(q) ||
+        s.seat_number.toLowerCase().includes(q) ||
+        s.category_display.toLowerCase().includes(q)
+      );
+    });
+  }, [seats, bookedFilter, categoryFilter, flightFilter, q]);
+
+  const selectedSeat = useMemo(
+    () => seats.find((s) => s.id === selectedSeatId) || null,
+    [seats, selectedSeatId]
+  );
 
   const filteredBookings = useMemo(() => {
-    const q = search.trim().toLowerCase();
     if (!q) return bookings;
     return bookings.filter(
       (b) =>
@@ -240,10 +592,9 @@ export default function AdminDashboard() {
         String(b.seat_number || "").toLowerCase().includes(q) ||
         String(b.booking_status || "").toLowerCase().includes(q)
     );
-  }, [bookings, search]);
+  }, [bookings, q]);
 
   const filteredPayments = useMemo(() => {
-    const q = search.trim().toLowerCase();
     if (!q) return payments;
     return payments.filter(
       (p) =>
@@ -253,17 +604,66 @@ export default function AdminDashboard() {
         String(p.razorpay_order_id || "").toLowerCase().includes(q) ||
         String(p.razorpay_payment_id || "").toLowerCase().includes(q)
     );
-  }, [payments, search]);
+  }, [payments, q]);
+
+  const kpiCards = [
+    {
+      label: "Pending Approvals",
+      value: loading ? "—" : pendingUsers.length,
+      valueClass: "text-amber-600",
+      tab: "USERS",
+      action: "Review →",
+    },
+    {
+      label: "Scheduled Flights",
+      value: loading ? "—" : flights.length,
+      valueClass: "text-slate-900",
+      tab: "FLIGHTS",
+      action: "Manage →",
+    },
+    {
+      label: "Total Bookings",
+      value: loading ? "—" : bookings.length,
+      valueClass: "text-indigo-700",
+      tab: "BOOKINGS",
+      action: "View →",
+    },
+    {
+      label: "Total Paid Amount",
+      value: loading ? "—" : formatINR(periodStats.totalCollected),
+      valueClass: "text-emerald-700",
+      tab: "PAYMENTS",
+      action: "View →",
+    },
+  ];
+
+  const periodCards = [
+    {
+      title: "Daily (Today)",
+      count: periodStats.dailyBookings,
+      amount: periodStats.dailyAmount,
+    },
+    {
+      title: "Monthly (This Month)",
+      count: periodStats.monthlyBookings,
+      amount: periodStats.monthlyAmount,
+    },
+    {
+      title: "Yearly (This Year)",
+      count: periodStats.yearlyBookings,
+      amount: periodStats.yearlyAmount,
+    },
+  ];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
+    <div className="mx-auto max-w-6xl px-4 py-8">
       {/* Top Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
         <div>
           <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
             Operations & Control
           </span>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
             Admin Dashboard
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -275,159 +675,82 @@ export default function AdminDashboard() {
           type="button"
           onClick={loadAdminData}
           disabled={loading}
-          className="self-start md:self-auto rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
+          className="self-start rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer md:self-auto"
         >
           {loading ? "Refreshing..." : "Refresh Data"}
         </button>
       </div>
 
       {/* Overview Cards */}
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Pending Approvals
-            </p>
-            <p className="mt-1 text-3xl font-bold text-amber-600">
-              {loading ? "—" : pendingUsers.length}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab("USERS")}
-            className="text-xs font-semibold text-sky-600 hover:underline cursor-pointer"
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {kpiCards.map((card) => (
+          <div
+            key={card.label}
+            className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
           >
-            Review →
-          </button>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Scheduled Flights
-            </p>
-            <p className="mt-1 text-3xl font-bold text-slate-900">
-              {loading ? "—" : flights.length}
-            </p>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                {card.label}
+              </p>
+              <p className={`mt-1 text-2xl font-bold ${card.valueClass}`}>
+                {card.value}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab(card.tab)}
+              className="text-xs font-semibold text-sky-600 hover:underline cursor-pointer"
+            >
+              {card.action}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab("FLIGHTS")}
-            className="text-xs font-semibold text-sky-600 hover:underline cursor-pointer"
-          >
-            Manage →
-          </button>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Total Bookings
-            </p>
-            <p className="mt-1 text-3xl font-bold text-indigo-700">
-              {loading ? "—" : bookings.length}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab("BOOKINGS")}
-            className="text-xs font-semibold text-sky-600 hover:underline cursor-pointer"
-          >
-            View →
-          </button>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Total Paid Amount
-            </p>
-            <p className="mt-1 text-2xl font-bold text-emerald-700">
-              {loading ? "—" : formatINR(periodStats.totalCollected)}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab("PAYMENTS")}
-            className="text-xs font-semibold text-sky-600 hover:underline cursor-pointer"
-          >
-            View →
-          </button>
-        </div>
+        ))}
       </div>
 
-      {/* Daily / Monthly / Yearly Bookings & Amount */}
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Daily (Today)
-          </p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-sm text-slate-600">
-              Bookings:{" "}
-              <strong className="text-slate-900">
-                {loading ? "—" : periodStats.dailyBookings}
-              </strong>
-            </span>
-            <span className="text-sm font-bold text-emerald-700">
-              {loading ? "—" : formatINR(periodStats.dailyAmount)}
-            </span>
+      {/* Daily / Monthly / Yearly Summary */}
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+        {periodCards.map((item) => (
+          <div
+            key={item.title}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {item.title}
+            </p>
+            <div className="mt-2 flex items-baseline justify-between">
+              <span className="text-sm text-slate-600">
+                Bookings:{" "}
+                <strong className="text-slate-900">
+                  {loading ? "—" : item.count}
+                </strong>
+              </span>
+              <span className="text-sm font-bold text-emerald-700">
+                {loading ? "—" : formatINR(item.amount)}
+              </span>
+            </div>
           </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Monthly (This Month)
-          </p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-sm text-slate-600">
-              Bookings:{" "}
-              <strong className="text-slate-900">
-                {loading ? "—" : periodStats.monthlyBookings}
-              </strong>
-            </span>
-            <span className="text-sm font-bold text-emerald-700">
-              {loading ? "—" : formatINR(periodStats.monthlyAmount)}
-            </span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Yearly (This Year)
-          </p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-sm text-slate-600">
-              Bookings:{" "}
-              <strong className="text-slate-900">
-                {loading ? "—" : periodStats.yearlyBookings}
-              </strong>
-            </span>
-            <span className="text-sm font-bold text-emerald-700">
-              {loading ? "—" : formatINR(periodStats.yearlyAmount)}
-            </span>
-          </div>
-        </div>
+        ))}
       </div>
 
       {statusMsg && (
-        <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-700">
+        <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-medium text-emerald-800">
           {statusMsg}
         </div>
       )}
 
       {error && (
-        <div className="mt-6 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700">
+        <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm font-medium text-rose-800">
           {error}
         </div>
       )}
 
       {/* Tabs & Search */}
-      <div className="mt-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="inline-flex flex-wrap rounded-lg bg-slate-100 p-1 self-start">
+      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="inline-flex flex-wrap self-start rounded-xl bg-slate-100 p-1">
           {[
             ["USERS", `Pending Users (${pendingUsers.length})`],
             ["FLIGHTS", `Flights (${flights.length})`],
+            ["SEATS", `Seats (${seats.length})`],
             ["BOOKINGS", `Bookings (${bookings.length})`],
             ["PAYMENTS", `Payments (${payments.length})`],
           ].map(([tabKey, label]) => (
@@ -435,9 +758,9 @@ export default function AdminDashboard() {
               key={tabKey}
               type="button"
               onClick={() => setActiveTab(tabKey)}
-              className={`rounded-md px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                 activeTab === tabKey
-                  ? "bg-white text-slate-900 shadow-xs"
+                  ? "bg-white text-slate-900 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -451,17 +774,17 @@ export default function AdminDashboard() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search current tab..."
-          className="w-full lg:w-72 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none lg:w-72"
         />
       </div>
 
       {loading ? (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
           Loading admin data...
         </div>
       ) : activeTab === "USERS" ? (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 mb-4">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <h2 className="mb-4 text-lg font-semibold text-slate-900">
             Accounts Awaiting Approval
           </h2>
 
@@ -474,7 +797,7 @@ export default function AdminDashboard() {
               {filteredUsers.map((u) => (
                 <div
                   key={u.user_id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
@@ -511,13 +834,13 @@ export default function AdminDashboard() {
         </div>
       ) : activeTab === "FLIGHTS" ? (
         <div className="mt-6 space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900 mb-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+            <h2 className="mb-4 text-lg font-semibold text-slate-900">
               Create New Flight
             </h2>
             <form
               onSubmit={handleCreateFlight}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"
             >
               <input
                 placeholder="Airline (e.g. INDIGO)"
@@ -529,19 +852,16 @@ export default function AdminDashboard() {
                   }))
                 }
                 required
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
               />
               <input
                 placeholder="Origin (e.g. COK)"
                 value={flightForm.origin}
                 onChange={(e) =>
-                  setFlightForm((prev) => ({
-                    ...prev,
-                    origin: e.target.value,
-                  }))
+                  setFlightForm((prev) => ({ ...prev, origin: e.target.value }))
                 }
                 required
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase text-slate-900 focus:border-sky-500 focus:outline-none"
               />
               <input
                 placeholder="Destination (e.g. BLR)"
@@ -553,7 +873,7 @@ export default function AdminDashboard() {
                   }))
                 }
                 required
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase text-slate-900 focus:border-sky-500 focus:outline-none"
               />
               <input
                 type="date"
@@ -565,34 +885,39 @@ export default function AdminDashboard() {
                   }))
                 }
                 required
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
               />
               <input
-                type="number"
-                step="0.01"
-                placeholder="Base Fare (₹)"
-                value={flightForm.price}
+                type="time"
+                value={flightForm.departure_time}
                 onChange={(e) =>
                   setFlightForm((prev) => ({
                     ...prev,
-                    price: e.target.value,
+                    departure_time: e.target.value,
                   }))
                 }
-                required
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={submittingFlight}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50 transition cursor-pointer"
+                className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50 transition cursor-pointer"
               >
                 {submittingFlight ? "Saving..." : "Add Flight"}
               </button>
             </form>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900 mb-4">
+          <AddSeatCard
+            flights={flights}
+            seatForm={seatForm}
+            setSeatForm={setSeatForm}
+            submittingSeat={submittingSeat}
+            onSubmit={handleAddSeatWithCategory}
+          />
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+            <h2 className="mb-4 text-lg font-semibold text-slate-900">
               Active Flight Schedule
             </h2>
             {filteredFlights.length === 0 ? (
@@ -601,156 +926,294 @@ export default function AdminDashboard() {
               </p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {filteredFlights.map((f) => (
-                  <div
-                    key={f.id}
-                    className="py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                  >
-                    <div>
-                      <span className="text-sm font-semibold text-slate-900">
-                        {f.flight_name}
-                      </span>{" "}
-                      <span className="text-sm text-slate-600">
-                        • {f.origin} → {f.destination}
-                      </span>
+                {filteredFlights.map((f) => {
+                  const categories = Array.isArray(f.seat_categories)
+                    ? f.seat_categories
+                    : [];
+                  return (
+                    <div
+                      key={f.id}
+                      className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {f.flight_name}
+                          </span>
+                          <span className="text-sm text-slate-600">
+                            • {f.origin} → {f.destination}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              f.status === "CANCELLED"
+                                ? "bg-rose-100 text-rose-700"
+                                : f.status === "DEPARTED"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-100 text-emerald-700"
+                            }`}
+                          >
+                            {f.status || "SCHEDULED"}
+                          </span>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {categories.length === 0 ? (
+                            <span className="text-xs text-slate-400">
+                              No seat categories configured
+                            </span>
+                          ) : (
+                            categories.map((cat) => (
+                              <span
+                                key={cat.id ?? cat.category}
+                                className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700"
+                              >
+                                <strong>{cat.category_display || cat.category}</strong>:{" "}
+                                {cat.available_seats ?? cat.seat_count}/
+                                {cat.seat_count} • {formatINR(cat.price)}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+                        <span>
+                          Date: {f.travel_date}
+                          {f.departure_time ? ` (${f.departure_time})` : ""}
+                        </span>
+                        <select
+                          value={f.status || "SCHEDULED"}
+                          disabled={updatingStatusId === f.id}
+                          onChange={(e) =>
+                            handleFlightStatusChange(f.id, e.target.value)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-none"
+                        >
+                          {FLIGHT_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={deletingFlightId === f.id}
+                          onClick={() => handleDeleteFlight(f.id)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          {deletingFlightId === f.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-4 text-xs font-medium text-slate-600">
-                      <span>Date: {f.travel_date}</span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-800">
-                        {formatINR(f.price)}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={deletingFlightId === f.id}
-                        onClick={() => handleDeleteFlight(f.id)}
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition cursor-pointer"
-                      >
-                        {deletingFlightId === f.id ? "Deleting..." : "Delete"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
+      ) : activeTab === "SEATS" ? (
+        <div className="mt-6 space-y-6">
+          <AddSeatCard
+            flights={flights}
+            seatForm={seatForm}
+            setSeatForm={setSeatForm}
+            submittingSeat={submittingSeat}
+            onSubmit={handleAddSeatWithCategory}
+          />
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:col-span-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Seat Inventory
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={flightFilter}
+                    onChange={(e) => setFlightFilter(e.target.value)}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                  >
+                    <option value="ALL">All Flights</option>
+                    {flights.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.flight_name} ({f.origin} → {f.destination})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                  >
+                    <option value="ALL">All Categories</option>
+                    {SEAT_CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={bookedFilter}
+                    onChange={(e) => setBookedFilter(e.target.value)}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="NO">Available</option>
+                    <option value="YES">Booked</option>
+                  </select>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                    {filteredSeats.length} seat(s)
+                  </span>
+                </div>
+              </div>
+
+              {filteredSeats.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-500">
+                  No seats match your filter.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+                  {filteredSeats.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSelectedSeatId(s.id)}
+                      className={`rounded-xl border p-3 text-left text-xs transition cursor-pointer ${
+                        selectedSeatId === s.id
+                          ? "border-indigo-500 bg-indigo-50/70"
+                          : "border-slate-200 bg-white hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-bold text-slate-900">
+                        <span>{s.seat_number}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] ${
+                            s.is_booked
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-emerald-100 text-emerald-700"
+                          }`}
+                        >
+                          {s.is_booked ? "BOOKED" : "OPEN"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-slate-600">{s.category_display}</p>
+                      <p className="mt-0.5 font-semibold text-slate-800">
+                        {formatINR(s.price)}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Seat Details
+              </h3>
+              {selectedSeat ? (
+                <div className="mt-3 space-y-2 text-xs text-slate-700">
+                  <p>
+                    <strong>Seat:</strong> {selectedSeat.seat_number}
+                  </p>
+                  <p>
+                    <strong>Flight:</strong> {selectedSeat.flight_label}
+                  </p>
+                  <p>
+                    <strong>Category:</strong> {selectedSeat.category_display}
+                  </p>
+                  <p>
+                    <strong>Price:</strong> {formatINR(selectedSeat.price)}
+                  </p>
+                  <p>
+                    <strong>Booked:</strong>{" "}
+                    {selectedSeat.is_booked ? "Yes" : "No"}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-slate-500">
+                  Click a seat card to inspect details.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       ) : activeTab === "BOOKINGS" ? (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 mb-4">
-            All Passenger Bookings
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <h2 className="mb-4 text-lg font-semibold text-slate-900">
+            All Bookings
           </h2>
           {filteredBookings.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
-              No bookings found.
+              No bookings match your search.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <th className="py-2.5 pr-4">Booking</th>
-                    <th className="py-2.5 pr-4">Passenger</th>
-                    <th className="py-2.5 pr-4">Flight & Route</th>
-                    <th className="py-2.5 pr-4">Seat</th>
-                    <th className="py-2.5 pr-4">Status</th>
-                    <th className="py-2.5">Created</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredBookings.map((b) => (
-                    <tr key={b.id}>
-                      <td className="py-3 pr-4 font-mono text-xs font-semibold text-slate-900">
-                        #{b.id} {b.pnr ? `• ${b.pnr}` : ""}
-                      </td>
-                      <td className="py-3 pr-4 text-slate-700">
-                        {b.username || b.email || "—"}
-                      </td>
-                      <td className="py-3 pr-4 text-slate-700">
-                        <span className="font-semibold text-slate-900">
-                          {b.flight_name}
-                        </span>{" "}
-                        ({b.origin} → {b.destination})
-                      </td>
-                      <td className="py-3 pr-4 font-semibold text-slate-900">
-                        {b.seat_number || "—"}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
-                          {b.booking_status || "PENDING"}
-                        </span>
-                      </td>
-                      <td className="py-3 text-xs text-slate-600">
-                        {formatDateTime(b.created_at)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="divide-y divide-slate-100 text-xs">
+              {filteredBookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {b.pnr || `#${b.id}`} • {b.flight_name} ({b.origin} →{" "}
+                      {b.destination})
+                    </p>
+                    <p className="text-slate-500">
+                      Passenger: {b.username || "—"} • Seat:{" "}
+                      {b.seat_number || "—"} • Created:{" "}
+                      {formatDateTime(b.created_at)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 font-semibold">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-800">
+                      {b.booking_status}
+                    </span>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
+                      {formatINR(b.price)}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
       ) : (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 mb-4">
-            Payments
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <h2 className="mb-4 text-lg font-semibold text-slate-900">
+            Payment Records
           </h2>
           {filteredPayments.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
-              No payment records found.
+              No payments match your search.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <th className="py-2.5 pr-4">ID</th>
-                    <th className="py-2.5 pr-4">Booking</th>
-                    <th className="py-2.5 pr-4">Razorpay Order ID</th>
-                    <th className="py-2.5 pr-4">Razorpay Payment ID</th>
-                    <th className="py-2.5 pr-4">Amount</th>
-                    <th className="py-2.5 pr-4">Is Paid</th>
-                    <th className="py-2.5">Created At</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredPayments.map((p) => {
-                    const paid = isPaymentPaid(p);
-                    return (
-                      <tr key={p.id}>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-700">
-                          {p.id}
-                        </td>
-                        <td className="py-3 pr-4 text-xs font-medium text-slate-900">
-                          {p.booking_label || `Booking #${p.booking_id}`}
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-600">
-                          {p.razorpay_order_id || "-"}
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-600">
-                          {p.razorpay_payment_id || "-"}
-                        </td>
-                        <td className="py-3 pr-4 font-semibold text-slate-900">
-                          {Number(p.amount || 0).toFixed(2)}
-                        </td>
-                        <td className="py-3 pr-4">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              paid
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-rose-50 text-rose-700"
-                            }`}
-                          >
-                            {paid ? "Paid" : "Unpaid"}
-                          </span>
-                        </td>
-                        <td className="py-3 text-xs text-slate-600">
-                          {formatDateTime(p.created_at)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="divide-y divide-slate-100 text-xs">
+              {filteredPayments.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {p.booking_label || `Payment #${p.id}`} •{" "}
+                      {formatINR(p.amount)}
+                    </p>
+                    <p className="font-mono text-slate-500">
+                      Order: {p.razorpay_order_id || "—"} | Payment:{" "}
+                      {p.razorpay_payment_id || "—"}
+                    </p>
+                  </div>
+                  <span
+                    className={`self-start rounded-full px-2.5 py-1 font-semibold sm:self-auto ${ 
+                      isPaymentPaid(p)
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {isPaymentPaid(p) ? "PAID" : "PENDING"}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
         </div>

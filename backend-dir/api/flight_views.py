@@ -1,9 +1,9 @@
 from rest_framework import generics, status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from flights.models import Flight
+from flights.models import Flight, FlightStatus
 from flights.serializers import FlightSerializer
 
 
@@ -11,7 +11,14 @@ class FlightSearchView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        flights = Flight.objects.prefetch_related("seats").all()
+        include_cancelled = str(
+            request.query_params.get("include_cancelled", "")
+        ).strip().lower() in {"1", "true", "yes"}
+
+        flights = Flight.objects.prefetch_related("seats", "seat_categories").all()
+        if not include_cancelled:
+            flights = flights.exclude(status=FlightStatus.CANCELLED)
+
         origin = request.query_params.get("origin")
         destination = request.query_params.get("destination")
         flight_date = request.query_params.get("date")
@@ -32,5 +39,5 @@ class FlightSearchView(APIView):
 
 class FlightDetailView(generics.RetrieveAPIView):
     permission_classes = [AllowAny]
-    queryset = Flight.objects.prefetch_related("seats").all()
+    queryset = Flight.objects.prefetch_related("seats", "seat_categories").all()
     serializer_class = FlightSerializer

@@ -10,6 +10,7 @@ import UserDashboard from "./UserDashboard";
 import AdminDashboard from "./AdminDashboard";
 import FlightSearch from "./FlightSearch";
 import MyBookings from "./MyBookings";
+import ViewTicket from "./ViewTicket";
 
 function HomeRedirect() {
   const { isAuthenticated, isStaff } = useAuth();
@@ -63,6 +64,14 @@ export default function Approuter() {
             element={
               <PrivateRoutes>
                 <MyBookings />
+              </PrivateRoutes>
+            }
+          />
+          <Route
+            path="/view-ticket"
+            element={
+              <PrivateRoutes>
+                <ViewTicket />
               </PrivateRoutes>
             }
           />

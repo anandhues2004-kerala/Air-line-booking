@@ -11,11 +11,20 @@ class SeatSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Seat
-        fields = ["id", "seat_number", "is_booked", "category", "category_display", "price"]
+        fields = [
+            "id",
+            "seat_number",
+            "is_booked",
+            "category",
+            "category_display",
+            "price",
+        ]
 
 
 class FlightSeatCategorySerializer(serializers.ModelSerializer):
-    category_display = serializers.CharField(source="get_category_display", read_only=True)
+    category_display = serializers.CharField(
+        source="get_category_display", read_only=True
+    )
     available_seats = serializers.SerializerMethodField()
 
     class Meta:
@@ -30,7 +39,7 @@ class FlightSeatCategorySerializer(serializers.ModelSerializer):
         ]
 
     def get_available_seats(self, obj):
-        return sum(1 for s in obj.seats.all() if not s.is_booked)
+        return sum(1 for seat in obj.seats.all() if not seat.is_booked)
 
 
 class FlightSummarySerializer(serializers.ModelSerializer):
@@ -44,8 +53,10 @@ class FlightSummarySerializer(serializers.ModelSerializer):
             "origin",
             "destination",
             "travel_date",
+            "status",
             "price",
             "seat_categories",
+            "departure_time",
         ]
 
 

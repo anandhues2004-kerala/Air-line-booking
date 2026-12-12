@@ -1,4 +1,5 @@
 import uuid
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import models
 from django.db.models import Q
@@ -14,12 +15,14 @@ class Booking(models.Model):
         ("PENDING", "Pending"),
         ("CONFIRMED", "Confirmed"),
         ("CANCELLED", "Cancelled"),
+        ("CANCELLED_BY_AIRLINE", "Cancelled by Airline"),
     )
 
     PAYMENT_STATUS_CHOICES = (
         ("PENDING", "Pending"),
         ("PAID", "Paid"),
         ("FAILED", "Failed"),
+        ("REFUNDED", "Refunded"),
     )
 
     pnr = models.CharField(max_length=15, unique=True, blank=True, null=True, editable=False)
@@ -73,3 +76,38 @@ class Booking(models.Model):
     @property
     def destination(self):
         return self.flight.destination
+
+
+class Refund(models.Model):
+    REFUND_STATUS_CHOICES = (
+        ("PENDING", "Pending"),
+        ("PROCESSED", "Processed"),
+        ("FAILED", "Failed"),
+    )
+
+    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="refunds")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="refunds")
+    original_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    refund_percentage = models.DecimalField(max_digits=5, decimal_places=2)
+    refund_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    reason = models.CharField(max_length=50)  # AIRLINE_CANCELLED | CUSTOMER_CANCELLED
+    status = models.CharField(max_length=20, choices=REFUND_STATUS_CHOICES, default="PENDING")
+    expected_refund_time = models.CharField(max_length=120, default="5–7 business days")
+    processed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Refund #{self.id} ({self.booking.pnr}) - {self.status}"
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+    )
+    title = models.CharField(max_length=160)
+    message = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.username}: {self.title}"

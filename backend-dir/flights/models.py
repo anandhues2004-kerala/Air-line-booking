@@ -19,6 +19,8 @@ class Flight(models.Model):
     origin = models.CharField(max_length=100)
     destination = models.CharField(max_length=100)
     travel_date = models.DateField(null=True, blank=True)
+    departure_time = models.TimeField(null=True, blank=True)
+
     status = models.CharField(
         max_length=20,
         choices=FlightStatus.choices,

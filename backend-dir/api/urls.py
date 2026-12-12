@@ -4,8 +4,10 @@ from api.admin_views import (
     AdminBookingListView,
     AdminFlightDeleteView,
     AdminFlightListCreateView,
+    AdminFlightStatusUpdateView,
     AdminPaymentListView,
     AdminPendingUsersView,
+    AdminSeatCreateView,
 )
 from api.auth_views import LoginView, MeView, RefreshView, RegisterView
 from api.booking_views import BookingCancelView, BookingDetailView, BookingView
@@ -32,6 +34,13 @@ urlpatterns = [
     path("admin/users/<int:user_id>/approve/", AdminApproveUserView.as_view(), name="admin-approve-user"),
     path("admin/flights/", AdminFlightListCreateView.as_view(), name="admin-flights"),
     path("admin/flights/<int:flight_id>/", AdminFlightDeleteView.as_view(), name="admin-flight-delete"),
+    path(
+        "admin/flights/<int:flight_id>/status/",
+        AdminFlightStatusUpdateView.as_view(),
+        name="admin-flight-status",
+    ),
+    path("admin/seats/", AdminSeatCreateView.as_view(), name="admin-seat-create"),
+    path("admin/flights/<int:flight_id>/seats/", AdminSeatCreateView.as_view(), name="admin-flight-seat-create"),
     path("admin/bookings/", AdminBookingListView.as_view(), name="admin-bookings"),
     path("admin/payments/", AdminPaymentListView.as_view(), name="admin-payments"),
 ]
