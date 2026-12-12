@@ -133,17 +133,17 @@ function AddSeatCard({
   onSubmit,
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xs">
       <div className="mb-4 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-[#0B1933]">
             Add Seat with Category
           </h2>
           <p className="text-xs text-slate-500">
             Add single or comma-separated seat numbers or generate seats by count.
           </p>
         </div>
-        <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-[#0B1933]">
           Seat Inventory
         </span>
       </div>
@@ -158,7 +158,7 @@ function AddSeatCard({
             setSeatForm((prev) => ({ ...prev, flight_id: e.target.value }))
           }
           required
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0B1933] focus:border-[#F5AA1C] focus:outline-none"
         >
           {flights.length === 0 ? (
             <option value="">No flights</option>
@@ -176,7 +176,7 @@ function AddSeatCard({
           onChange={(e) =>
             setSeatForm((prev) => ({ ...prev, seat_category: e.target.value }))
           }
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-[#0B1933] focus:border-[#F5AA1C] focus:outline-none"
         >
           {SEAT_CATEGORIES.map((cat) => (
             <option key={cat.value} value={cat.value}>
@@ -191,7 +191,7 @@ function AddSeatCard({
           onChange={(e) =>
             setSeatForm((prev) => ({ ...prev, seat_number: e.target.value }))
           }
-          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-[#0B1933] focus:border-[#F5AA1C] focus:outline-none"
         />
 
         <input
@@ -204,7 +204,7 @@ function AddSeatCard({
           onChange={(e) =>
             setSeatForm((prev) => ({ ...prev, seat_count: e.target.value }))
           }
-          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 disabled:bg-slate-100 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-[#0B1933] disabled:bg-[#F1F2F4] focus:border-[#F5AA1C] focus:outline-none"
         />
 
         <input
@@ -215,13 +215,13 @@ function AddSeatCard({
           onChange={(e) =>
             setSeatForm((prev) => ({ ...prev, price: e.target.value }))
           }
-          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-[#0B1933] focus:border-[#F5AA1C] focus:outline-none"
         />
 
         <button
           type="submit"
           disabled={submittingSeat || flights.length === 0}
-          className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition cursor-pointer"
+          className="rounded-xl bg-[#D71920] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#B9151B] disabled:opacity-50 transition cursor-pointer"
         >
           {submittingSeat ? "Adding..." : "Add Seat"}
         </button>
@@ -583,7 +583,7 @@ export default function AdminDashboard() {
     {
       label: "Scheduled Flights",
       value: loading ? "—" : flights.length,
-      valueClass: "text-slate-900",
+      valueClass: "text-[#0B1933]",
       tab: "FLIGHTS",
       action: "Manage →",
     },
@@ -597,7 +597,7 @@ export default function AdminDashboard() {
     {
       label: "Total Bookings",
       value: loading ? "—" : bookings.length,
-      valueClass: "text-indigo-700",
+      valueClass: "text-[#0B1933]",
       tab: "BOOKINGS",
       action: "View →",
     },
@@ -629,13 +629,13 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className="min-h-screen bg-[#F8F7F4] px-4 py-6 text-[#0B1933] sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-6">
-        <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+      <div className="border-b border-[#E5E7EB] pb-6">
+        <span className="inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-[#0B1933]">
           Operations & Control
         </span>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#0B1933] sm:text-3xl">
           Admin Dashboard
         </h1>
         <p className="mt-1 text-sm text-slate-500">
@@ -648,7 +648,7 @@ export default function AdminDashboard() {
         {kpiCards.map((card) => (
           <div
             key={card.label}
-            className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
+            className="flex items-center justify-between rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-2xs"
           >
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -661,7 +661,7 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab(card.tab)}
-              className="text-xs font-semibold text-sky-600 hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#D71920] hover:underline cursor-pointer"
             >
               {card.action}
             </button>
@@ -674,7 +674,7 @@ export default function AdminDashboard() {
         {periodCards.map((item) => (
           <div
             key={item.title}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+            className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-2xs"
           >
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               {item.title}
@@ -682,7 +682,7 @@ export default function AdminDashboard() {
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-sm text-slate-600">
                 Bookings:{" "}
-                <strong className="text-slate-900">
+                <strong className="text-[#0B1933]">
                   {loading ? "—" : item.count}
                 </strong>
               </span>
@@ -708,7 +708,7 @@ export default function AdminDashboard() {
 
       {/* Tabs & Search */}
       <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="inline-flex flex-wrap self-start rounded-xl bg-slate-100 p-1">
+        <div className="inline-flex flex-wrap self-start rounded-xl bg-[#F1F2F4] p-1">
           {[
             ["FLIGHTS", `Flights (${flights.length})`],
             ["SEATS", `Seats (${seats.length})`],
@@ -721,8 +721,8 @@ export default function AdminDashboard() {
               onClick={() => setActiveTab(tabKey)}
               className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                 activeTab === tabKey
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-[#0B1933] shadow-sm ring-1 ring-[#F5AA1C]/60"
+                  : "text-slate-600 hover:text-[#0B1933]"
               }`}
             >
               {label}
@@ -735,18 +735,18 @@ export default function AdminDashboard() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search current tab..."
-          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none lg:w-72"
+          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#0B1933] focus:border-[#D71920] focus:outline-none lg:w-72"
         />
       </div>
 
       {loading ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-slate-500">
           Loading admin data...
         </div>
       ) : activeTab === "FLIGHTS" ? (
         <div className="mt-6 space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-            <h2 className="mb-4 text-lg font-semibold text-slate-900">
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xs">
+            <h2 className="mb-4 text-lg font-semibold text-[#0B1933]">
               Create New Flight
             </h2>
             <form
@@ -763,7 +763,7 @@ export default function AdminDashboard() {
                   }))
                 }
                 required
-                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-[#0B1933] focus:border-[#D71920] focus:outline-none"
               />
               <input
                 placeholder="Origin (e.g. COK)"
@@ -772,7 +772,7 @@ export default function AdminDashboard() {
                   setFlightForm((prev) => ({ ...prev, origin: e.target.value }))
                 }
                 required
-                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase text-[#0B1933] focus:border-[#D71920] focus:outline-none"
               />
               <input
                 placeholder="Destination (e.g. BLR)"
@@ -784,7 +784,7 @@ export default function AdminDashboard() {
                   }))
                 }
                 required
-                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase text-[#0B1933] focus:border-[#D71920] focus:outline-none"
               />
               <input
                 type="date"
@@ -796,7 +796,7 @@ export default function AdminDashboard() {
                   }))
                 }
                 required
-                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-[#0B1933] focus:border-[#D71920] focus:outline-none"
               />
               <input
                 type="time"
@@ -807,12 +807,12 @@ export default function AdminDashboard() {
                     departure_time: e.target.value,
                   }))
                 }
-                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-[#0B1933] focus:border-[#D71920] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={submittingFlight}
-                className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50 transition cursor-pointer"
+                className="rounded-xl bg-[#D71920] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#B9151B] disabled:opacity-50 transition cursor-pointer"
               >
                 {submittingFlight ? "Saving..." : "Add Flight"}
               </button>
@@ -827,8 +827,8 @@ export default function AdminDashboard() {
             onSubmit={handleAddSeatWithCategory}
           />
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-            <h2 className="mb-4 text-lg font-semibold text-slate-900">
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xs">
+            <h2 className="mb-4 text-lg font-semibold text-[#0B1933]">
               Active Flight Schedule
             </h2>
             {filteredFlights.length === 0 ? (
@@ -848,7 +848,7 @@ export default function AdminDashboard() {
                     >
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900">
+                          <span className="text-sm font-semibold text-[#0B1933]">
                             {f.flight_name}
                           </span>
                           <span className="text-sm text-slate-600">
@@ -876,7 +876,7 @@ export default function AdminDashboard() {
                             categories.map((cat) => (
                               <span
                                 key={cat.id ?? cat.category}
-                                className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700"
+                                className="rounded-md border border-[#E5E7EB] bg-[#F8F7F4] px-2 py-0.5 text-xs text-slate-700"
                               >
                                 <strong>
                                   {cat.category_display || cat.category}
@@ -900,7 +900,7 @@ export default function AdminDashboard() {
                           onChange={(e) =>
                             handleFlightStatusChange(f.id, e.target.value)
                           }
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-none"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B4D] focus:border-[#D71920] focus:outline-none"
                         >
                           {FLIGHT_STATUSES.map((st) => (
                             <option key={st} value={st}>
@@ -935,16 +935,16 @@ export default function AdminDashboard() {
           />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:col-span-3">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xs lg:col-span-3">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold text-slate-900">
+                <h2 className="text-lg font-semibold text-[#0B1933]">
                   Seat Inventory
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={flightFilter}
                     onChange={(e) => setFlightFilter(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#172B4D]"
                   >
                     <option value="ALL">All Flights</option>
                     {flights.map((f) => (
@@ -956,7 +956,7 @@ export default function AdminDashboard() {
                   <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#172B4D]"
                   >
                     <option value="ALL">All Categories</option>
                     {SEAT_CATEGORIES.map((c) => (
@@ -968,13 +968,13 @@ export default function AdminDashboard() {
                   <select
                     value={bookedFilter}
                     onChange={(e) => setBookedFilter(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#172B4D]"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="NO">Available</option>
                     <option value="YES">Booked</option>
                   </select>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                  <span className="rounded-full bg-[#F1F2F4] px-2.5 py-1 text-xs font-semibold text-slate-700">
                     {filteredSeats.length} seat(s)
                   </span>
                 </div>
@@ -993,11 +993,11 @@ export default function AdminDashboard() {
                       onClick={() => setSelectedSeatId(s.id)}
                       className={`rounded-xl border p-3 text-left text-xs transition cursor-pointer ${
                         selectedSeatId === s.id
-                          ? "border-indigo-500 bg-indigo-50/70"
-                          : "border-slate-200 bg-white hover:bg-slate-50"
+                          ? "border-[#F5AA1C] bg-amber-50"
+                          : "border-[#E5E7EB] bg-white hover:bg-[#F8F7F4]"
                       }`}
                     >
-                      <div className="flex items-center justify-between font-bold text-slate-900">
+                      <div className="flex items-center justify-between font-bold text-[#0B1933]">
                         <span>{s.seat_number}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] ${
@@ -1010,7 +1010,7 @@ export default function AdminDashboard() {
                         </span>
                       </div>
                       <p className="mt-1 text-slate-600">{s.category_display}</p>
-                      <p className="mt-0.5 font-semibold text-slate-800">
+                      <p className="mt-0.5 font-semibold text-[#172B4D]">
                         {formatINR(s.price)}
                       </p>
                     </button>
@@ -1019,8 +1019,8 @@ export default function AdminDashboard() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-              <h3 className="text-sm font-semibold text-slate-900">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-2xs">
+              <h3 className="text-sm font-semibold text-[#0B1933]">
                 Seat Details
               </h3>
               {selectedSeat ? (
@@ -1051,8 +1051,8 @@ export default function AdminDashboard() {
           </div>
         </div>
       ) : activeTab === "BOOKINGS" ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h2 className="mb-4 text-lg font-semibold text-slate-900">
+        <div className="mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xs">
+          <h2 className="mb-4 text-lg font-semibold text-[#0B1933]">
             All Bookings
           </h2>
           {filteredBookings.length === 0 ? (
@@ -1067,7 +1067,7 @@ export default function AdminDashboard() {
                   className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-[#0B1933]">
                       {b.pnr || `#${b.id}`} • {b.flight_name} ({b.origin} →{" "}
                       {b.destination})
                     </p>
@@ -1078,7 +1078,7 @@ export default function AdminDashboard() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 font-semibold">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-800">
+                    <span className="rounded-full bg-[#F1F2F4] px-2.5 py-1 text-[#172B4D]">
                       {b.booking_status}
                     </span>
                     <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
@@ -1091,8 +1091,8 @@ export default function AdminDashboard() {
           )}
         </div>
       ) : (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h2 className="mb-4 text-lg font-semibold text-slate-900">
+        <div className="mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xs">
+          <h2 className="mb-4 text-lg font-semibold text-[#0B1933]">
             Payment Records
           </h2>
           {filteredPayments.length === 0 ? (
@@ -1107,7 +1107,7 @@ export default function AdminDashboard() {
                   className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-[#0B1933]">
                       {p.booking_label || `Payment #${p.id}`} •{" "}
                       {formatINR(p.amount)}
                     </p>

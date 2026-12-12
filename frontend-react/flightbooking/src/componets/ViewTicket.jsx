@@ -158,21 +158,21 @@ export default function ViewTicket() {
   }, [bookings, targetIds]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="flex items-center gap-2.5">
+    <div className="mx-auto max-w-2xl px-4 py-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <div className="flex items-center gap-2">
           <Link
             to="/bookings"
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            className="rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
           >
-            ← Back to My Bookings
+            ← My bookings
           </Link>
           {targetIds.length > 0 && (
             <Link
               to="/view-ticket"
-              className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition"
+              className="rounded-full border border-amber-300 bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-200"
             >
-              Show All Booked Tickets
+              Show all tickets
             </Link>
           )}
         </div>
@@ -181,59 +181,60 @@ export default function ViewTicket() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition cursor-pointer"
+            className="cursor-pointer rounded-full bg-gradient-to-r from-red-600 to-red-700 px-4 py-1.5 text-xs font-semibold text-white shadow-md shadow-red-700/25 transition hover:from-red-700 hover:to-red-800"
           >
-            Print Tickets
+            Print tickets
           </button>
         )}
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
           Loading booked tickets...
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </div>
       ) : tickets.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center space-y-3">
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-center">
           <p className="text-sm text-slate-600">No confirmed booked tickets found yet.</p>
           <Link
             to="/bookings"
-            className="inline-block rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition"
+            className="inline-block rounded-full bg-gradient-to-r from-red-600 to-red-700 px-5 py-2 text-xs font-semibold text-white shadow-md shadow-red-700/25 transition hover:from-red-700 hover:to-red-800"
           >
-            Go to My Bookings
+            Go to my bookings
           </Link>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {tickets.map((ticket) => (
             <div
               key={ticket.key}
-              className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md break-inside-avoid"
+              className="break-inside-avoid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
             >
-              <div className="bg-sky-700 px-6 py-5 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                  <span className="inline-block rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-emerald-200">
+              {/* Header */}
+              <div className="flex items-center justify-between gap-3 bg-sky-900 px-4 py-3 text-white">
+                <div className="min-w-0">
+                  <span className="inline-block rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200">
                     CONFIRMED E-TICKET
                   </span>
-                  <h2 className="mt-1 text-xl font-bold">
+                  <h2 className="mt-0.5 truncate text-sm font-bold">
                     {ticket.flight.name}{" "}
                     {ticket.flight.flightNumber ? `(${ticket.flight.flightNumber})` : ""}
                   </h2>
                 </div>
-                <div className="text-left sm:text-right">
-                  <p className="text-xs text-sky-100">Travel Date</p>
-                  <p className="text-sm font-bold">{ticket.flight.date}</p>
+                <div className="shrink-0 text-right">
+                  <p className="text-[10px] text-sky-200">Travel date</p>
+                  <p className="text-xs font-bold">{ticket.flight.date}</p>
                 </div>
               </div>
 
-              <div className="p-6 space-y-6">
-                <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-5">
+              <div className="space-y-3 p-4">
+                {/* Route */}
+                <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-3">
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-slate-400">From</p>
-                    <p className="text-2xl font-extrabold text-slate-900">
+                    <p className="text-xl font-extrabold leading-tight text-slate-900">
                       {ticket.flight.origin}
                     </p>
                     {ticket.flight.departureTime && ticket.flight.departureTime !== "—" && (
@@ -241,13 +242,14 @@ export default function ViewTicket() {
                     )}
                   </div>
 
-                  <div className="px-3 text-center text-xs font-semibold text-sky-600">
-                    ✈ Direct Flight
+                  <div className="flex flex-1 items-center gap-1.5 px-4 text-sky-600">
+                    <span className="h-px flex-1 bg-slate-300" />
+                    <span className="text-xs font-semibold">✈</span>
+                    <span className="h-px flex-1 bg-slate-300" />
                   </div>
 
                   <div className="text-right">
-                    <p className="text-xs uppercase tracking-wider text-slate-400">To</p>
-                    <p className="text-2xl font-extrabold text-slate-900">
+                    <p className="text-xl font-extrabold leading-tight text-slate-900">
                       {ticket.flight.destination}
                     </p>
                     {ticket.flight.arrivalTime && ticket.flight.arrivalTime !== "—" && (
@@ -256,52 +258,50 @@ export default function ViewTicket() {
                   </div>
                 </div>
 
-                <div className="space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Passengers & Seats ({ticket.items.length})
+                {/* Passengers */}
+                <div>
+                  <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Passengers &amp; seats ({ticket.items.length})
                   </h3>
                   <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                     {ticket.items.map((item, idx) => (
                       <div
                         key={item.id}
-                        className="px-4 py-3 flex items-center justify-between gap-4 text-sm"
+                        className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
                       >
-                        <div>
-                          <p className="font-semibold text-slate-900">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-slate-900">
                             {getPassengerName(item, idx)}
                           </p>
-                          <p className="font-mono text-xs text-slate-500">
+                          <p className="font-mono text-[11px] text-slate-500">
                             PNR: {item.pnr || `#${item.id}`}
                           </p>
                         </div>
-                        <div className="text-right">
-                          <span className="inline-block rounded bg-sky-50 px-2.5 py-1 font-mono text-xs font-bold text-sky-700">
+                        <div className="flex items-center gap-2.5">
+                          <span className="rounded bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-700">
                             Seat {getSeatCode(item)}
                           </span>
-                          <p className="mt-1 text-xs font-semibold text-slate-700">
-                            ₹{getFare(item)}
-                          </p>
+                          <span className="font-semibold text-slate-700">₹{getFare(item)}</span>
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500">
+                {/* Footer */}
+                <div className="flex flex-col gap-1 border-t border-slate-200 pt-3 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     {ticket.paymentId ? (
                       <span>
-                        Payment Ref:{" "}
-                        <strong className="font-mono text-slate-700">
-                          {ticket.paymentId}
-                        </strong>
+                        Payment ref:{" "}
+                        <strong className="font-mono text-slate-700">{ticket.paymentId}</strong>
                       </span>
                     ) : (
-                      <span>Payment Status: PAID</span>
+                      <span>Payment status: PAID</span>
                     )}
                   </div>
-                  <div className="text-base font-bold text-slate-900">
-                    Total Paid: ₹{ticket.totalAmount}
+                  <div className="text-sm font-bold text-slate-900">
+                    Total paid: ₹{ticket.totalAmount}
                   </div>
                 </div>
               </div>

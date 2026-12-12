@@ -10,31 +10,43 @@ export default function Login() {
     username: "",
     password: "",
   });
+
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setForm((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setError("");
     setLoading(true);
 
     try {
       const data = await login(form);
-      const isAdmin = Boolean(data.is_staff || data.is_superuser);
 
-      navigate(isAdmin ? "/admin/dashboard" : "/dashboard", { replace: true });
+      const isAdmin =
+        Boolean(data.is_staff) ||
+        Boolean(data.is_superuser);
+
+      navigate(
+        isAdmin ? "/admin/dashboard" : "/dashboard",
+        { replace: true }
+      );
     } catch (err) {
       const data = err.response?.data;
+
       setError(
         typeof data === "string"
           ? data
           : data?.error ||
               data?.detail ||
-              "Login failed. Please check your credentials or admin approval status."
+              "Login failed. Please check your credentials."
       );
     } finally {
       setLoading(false);
@@ -42,81 +54,129 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center bg-gradient-to-b from-sky-50/70 via-slate-50 to-slate-100 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-7 shadow-md">
-        <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 border border-sky-200/80 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-sky-700">
-          <span>Passenger Portal</span>
+    <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center bg-slate-50 px-4 py-10">
+      <div className="w-full max-w-lg">
+        {/* Logo */}
+        <div className="mb-8 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-8 w-8 text-[#D71920]"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M2 16l20-7-7 20-3-8-8-5z"
+              />
+            </svg>
+          </div>
+
+          <h1 className="mt-5 text-3xl font-bold text-[#0B1933]">
+            Welcome Back
+          </h1>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Sign in to manage bookings, itineraries and flight updates.
+          </p>
         </div>
 
-        <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-          Welcome Back
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Sign in to manage itineraries, view e-tickets, and track flight status.
-        </p>
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Username
-            </label>
-            <input
-              name="username"
-              type="text"
-              placeholder="Enter your username"
-              autoComplete="username"
-              value={form.username}
-              onChange={handleChange}
-              required
-              className="w-full rounded-lg border border-slate-300 bg-slate-50/40 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-sm font-medium text-slate-700">
-                Password
-              </label>
-              <Link
-                to="/forgot-password"
-                className="text-xs font-medium text-sky-600 hover:text-sky-700 hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <input
-              name="password"
-              type="password"
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              value={form.password}
-              onChange={handleChange}
-              required
-              className="w-full rounded-lg border border-slate-300 bg-slate-50/40 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:opacity-50 transition"
+        {/* Card */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-5"
           >
-            {loading ? "Signing in to portal..." : "Sign In"}
-          </button>
-        </form>
+            {/* Username */}
+            <div>
+              <label
+                htmlFor="username"
+                className="mb-2 block text-sm font-medium text-slate-700"
+              >
+                Username
+              </label>
 
-        {error && (
-          <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-            {error}
+              <input
+                id="username"
+                name="username"
+                type="text"
+                value={form.username}
+                onChange={handleChange}
+                autoComplete="username"
+                placeholder="Enter your username"
+                required
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-[#D71920] focus:ring-4 focus:ring-[#D71920]/10"
+              />
+            </div>
+
+            {/* Password */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label
+                  htmlFor="password"
+                  className="text-sm font-medium text-slate-700"
+                >
+                  Password
+                </label>
+
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-medium text-[#D71920] hover:underline"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
+
+              <input
+                id="password"
+                name="password"
+                type="password"
+                value={form.password}
+                onChange={handleChange}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                required
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-[#D71920] focus:ring-4 focus:ring-[#D71920]/10"
+              />
+            </div>
+
+            {/* Error */}
+            {error && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+
+            {/* Button */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-[#D71920] py-3.5 text-sm font-semibold text-white transition duration-200 hover:bg-[#bf161c] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? "Signing In..." : "Sign In"}
+            </button>
+          </form>
+
+          {/* Footer */}
+          <div className="mt-6 border-t border-slate-100 pt-6">
+            <p className="text-center text-sm text-slate-500">
+              Don't have an account?{" "}
+              <Link
+                to="/register"
+                className="font-semibold text-[#D71920] hover:underline"
+              >
+                Create Account
+              </Link>
+            </p>
           </div>
-        )}
-
-        <div className="mt-6 border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
-          New passenger?{" "}
-          <Link to="/register" className="font-semibold text-sky-600 hover:underline">
-            Create an account
-          </Link>
         </div>
+
+        <p className="mt-5 text-center text-xs text-slate-400">
+          Secure access to your travel account.
+        </p>
       </div>
     </div>
   );

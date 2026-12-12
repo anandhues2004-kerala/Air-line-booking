@@ -194,6 +194,58 @@ function buildBookingBatches(bookings) {
   });
 }
 
+/* ---------- UI helpers ---------- */
+
+function PlaneIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z" />
+    </svg>
+  );
+}
+
+// Tone per booking state: accent bar + badge colours
+const TONES = {
+  paid: { bar: "border-l-emerald-500", badge: "bg-emerald-100 text-emerald-700", label: "Confirmed" },
+  cancelled: { bar: "border-l-red-500", badge: "bg-red-100 text-red-700", label: "Cancelled" },
+  airline: { bar: "border-l-red-500", badge: "bg-red-100 text-red-700", label: "Cancelled by airline" },
+  departed: { bar: "border-l-slate-400", badge: "bg-slate-200 text-slate-700", label: "Departed" },
+  pending: { bar: "border-l-amber-500", badge: "bg-amber-100 text-amber-800", label: "Payment pending" },
+};
+
+function getTone(batch) {
+  if (batch.allPaid) return TONES.paid;
+  if (batch.cancelledByAirline) return TONES.airline;
+  if (batch.allCancelled) return TONES.cancelled;
+  if (batch.isDeparted) return TONES.departed;
+  return TONES.pending;
+}
+
+function Detail({ label, children, mono = false }) {
+  return (
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+      <p className={`text-xs font-semibold text-slate-900 ${mono ? "font-mono" : ""}`}>
+        {children}
+      </p>
+    </div>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <div className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="h-4 w-1/3 rounded bg-slate-200" />
+      <div className="mt-5 h-8 w-2/3 rounded bg-slate-200" />
+      <div className="mt-5 grid grid-cols-4 gap-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-8 rounded bg-slate-100" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function MyBookings() {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
@@ -350,201 +402,208 @@ export default function MyBookings() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-6">
+    <div className="mx-auto max-w-4xl px-4 py-6">
+      {/* Page header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">My Bookings</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">My bookings</h1>
           <p className="mt-1 text-sm text-slate-500">
-            View booking details, pay combined seat totals via Razorpay, manage cancellations, or open your ticket.
+            Pay for your seats, cancel a booking, or open your ticket.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5">
           <Link
             to="/view-ticket"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition"
+            className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50"
           >
-            Booked Tickets
+            Booked tickets
           </Link>
           <Link
             to="/flights"
-            className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 transition"
+            className="rounded-full bg-gradient-to-r from-red-600 to-red-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-700/25 transition hover:from-red-700 hover:to-red-800"
           >
-            + Search Flights
+            Search flights
           </Link>
         </div>
       </div>
 
+      {/* Messages */}
       {statusMsg && (
-        <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-700">
+        <div role="status" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           {statusMsg}
         </div>
       )}
-
       {error && (
-        <div className="mt-6 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700">
+        <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
           {error}
         </div>
       )}
 
+      {/* List */}
       {loading ? (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Loading bookings...
+        <div className="mt-6 space-y-4">
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : batches.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          No bookings yet. Go to{" "}
-          <Link to="/flights" className="font-semibold text-sky-600 hover:underline">
-            Search Flights
-          </Link>{" "}
-          to reserve seats.
+        <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+            <PlaneIcon className="h-7 w-7 rotate-45" />
+          </span>
+          <h2 className="mt-4 text-lg font-bold text-slate-900">No bookings yet</h2>
+          <p className="mt-1 text-sm text-slate-500">Search for a flight and reserve your first seat.</p>
+          <Link
+            to="/flights"
+            className="mt-5 inline-flex rounded-full bg-gradient-to-r from-red-600 to-red-700 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-700/25 transition hover:from-red-700 hover:to-red-800"
+          >
+            Search flights
+          </Link>
         </div>
       ) : (
-        <div className="mt-6 space-y-4">
+        <div className="mt-5 space-y-3">
           {batches.map((batch) => {
             const { flight } = batch;
             const fareLabel = formatFareSummary(batch.items, batch.totalAmount);
             const isBusy = payingKey === batch.key || cancellingKey === batch.key;
-
-            const statusBadgeText = batch.allPaid
-              ? "CONFIRMED / PAID"
-              : batch.cancelledByAirline
-              ? "CANCELLED BY AIRLINE"
-              : batch.allCancelled
-              ? "CANCELLED"
-              : batch.isDeparted
-              ? "DEPARTED"
-              : "PENDING";
+            const tone = getTone(batch);
+            const showActions = batch.canPay || batch.allPaid || batch.canCancel;
 
             return (
-              <div
+              <article
                 key={batch.key}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4"
+                className={`overflow-hidden rounded-2xl border border-slate-200 border-l-4 bg-white shadow-sm ${tone.bar}`}
               >
-                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <h2 className="text-base font-bold text-slate-900">
-                        {flight.name}{" "}
-                        {flight.flightNumber ? `(${flight.flightNumber})` : ""} —{" "}
-                        {flight.origin} → {flight.destination}
-                      </h2>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                        {batch.items.length}{" "}
-                        {batch.items.length === 1 ? "Passenger" : "Passengers"}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          batch.allPaid
-                            ? "bg-emerald-100 text-emerald-700"
-                            : batch.allCancelled
-                            ? "bg-rose-100 text-rose-700"
-                            : "bg-amber-100 text-amber-700"
-                        }`}
-                      >
-                        {statusBadgeText}
-                      </span>
-                    </div>
-
-                    <div className="text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
-                      <span>
-                        Date: <strong className="text-slate-800">{flight.date}</strong>
-                      </span>
-                      {(flight.departureTime || flight.arrivalTime) && (
-                        <span>
-                          Timing:{" "}
-                          <strong className="text-slate-800">
-                            {flight.departureTime || "—"} → {flight.arrivalTime || "—"}
-                          </strong>
+                {/* Top row: airline + status */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                      <PlaneIcon className="h-3.5 w-3.5 rotate-45" />
+                    </span>
+                    <p className="text-[13px] font-bold text-slate-900">
+                      {flight.name}
+                      {flight.flightNumber && (
+                        <span className="ml-2 font-mono text-xs font-medium text-slate-500">
+                          {flight.flightNumber}
                         </span>
                       )}
-                      <span>
-                        Seats:{" "}
-                        <strong className="font-mono text-sky-700">
-                          {batch.seats.join(", ")}
-                        </strong>
-                      </span>
-                      <span>
-                        PNR:{" "}
-                        <strong className="font-mono text-slate-800">
-                          {batch.pnrs.join(", ") || "Pending"}
-                        </strong>
-                      </span>
-                      <span>
-                        Fare: <strong className="text-slate-900">{fareLabel}</strong>
-                      </span>
-                    </div>
+                    </p>
                   </div>
-
-                  <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-                    {batch.canPay && (
-                      <button
-                        type="button"
-                        onClick={() => handlePayBatch(batch)}
-                        disabled={isBusy}
-                        className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50 transition cursor-pointer"
-                      >
-                        {payingKey === batch.key
-                          ? "Opening..."
-                          : `Pay ₹${batch.totalAmount}`}
-                      </button>
-                    )}
-
-                    {batch.allPaid && (
-                      <button
-                        type="button"
-                        onClick={() => openViewTicket(batch)}
-                        className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer"
-                      >
-                        View Ticket
-                      </button>
-                    )}
-
-                    {batch.canCancel && (
-                      <button
-                        type="button"
-                        onClick={() => handleCancelBatch(batch)}
-                        disabled={isBusy}
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition cursor-pointer"
-                      >
-                        {cancellingKey === batch.key ? "Cancelling..." : "Cancel"}
-                      </button>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                      {batch.items.length} {batch.items.length === 1 ? "passenger" : "passengers"}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone.badge}`}>
+                      {tone.label}
+                    </span>
                   </div>
                 </div>
 
+                {/* Route */}
+                <div className="px-4 pt-3">
+                  <div className="flex items-center gap-4">
+                    <div className="min-w-0">
+                      <p className="text-lg font-extrabold leading-tight tracking-tight text-slate-900">
+                        {flight.departureTime || "—"}
+                      </p>
+                      <p className="truncate text-xs font-medium text-slate-500">{flight.origin}</p>
+                    </div>
+
+                    <div className="flex flex-1 items-center gap-2 text-slate-300">
+                      <span className="h-px flex-1 bg-slate-300" />
+                      <PlaneIcon className="h-4 w-4 rotate-90 text-sky-600" />
+                      <span className="h-px flex-1 bg-slate-300" />
+                    </div>
+
+                    <div className="min-w-0 text-right">
+                      <p className="text-lg font-extrabold leading-tight tracking-tight text-slate-900">
+                        {flight.arrivalTime || "—"}
+                      </p>
+                      <p className="truncate text-xs font-medium text-slate-500">{flight.destination}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Details */}
+                <div className="mt-3 grid grid-cols-2 gap-3 px-4 sm:grid-cols-4">
+                  <Detail label="Travel date">{flight.date}</Detail>
+                  <Detail label="Seats" mono>{batch.seats.join(", ")}</Detail>
+                  <Detail label="PNR" mono>{batch.pnrs.join(", ") || "Pending"}</Detail>
+                  <Detail label="Fare">{fareLabel}</Detail>
+                </div>
+
+                {/* Refund */}
                 {batch.refunds.length > 0 && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-900">
+                  <div className="mx-4 mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900">
                     <strong>Refund {batch.refunds[0].status}:</strong> ₹
                     {batch.totalRefundAmount.toFixed(2)} ({batch.refunds[0].refund_percentage}%) —{" "}
                     {batch.refunds[0].expected_refund_time}
                   </div>
                 )}
 
-                {/* Per-seat booking breakdown */}
-                <div className="border-t border-slate-100 pt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                {/* Passengers */}
+                <div className="mx-4 mt-3 grid gap-1.5 border-t border-dashed border-slate-200 pt-3 sm:grid-cols-2 lg:grid-cols-3">
                   {batch.items.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="rounded-lg bg-slate-50 px-3 py-2 flex items-center justify-between gap-2"
+                      className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
                     >
-                      <div>
-                        <span className="font-semibold text-slate-800">
-                          Passenger {idx + 1} • Seat{" "}
-                          <span className="font-mono text-sky-700">
-                            {getSeatCode(item)}
-                          </span>
-                        </span>
-                        <div className="font-mono text-[11px] text-slate-500">
-                          PNR: {item.pnr || `#${item.id}`} • {item.booking_status}
-                        </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-800">
+                          Passenger {idx + 1} · Seat{" "}
+                          <span className="font-mono text-sky-700">{getSeatCode(item)}</span>
+                        </p>
+                        <p className="truncate font-mono text-[11px] text-slate-500">
+                          {item.pnr || `#${item.id}`} · {item.booking_status}
+                        </p>
                       </div>
-                      <span className="font-semibold text-slate-900">
-                        ₹{getFare(item)}
-                      </span>
+                      <span className="font-bold text-slate-900">₹{getFare(item)}</span>
                     </div>
                   ))}
                 </div>
-              </div>
+
+                {/* Actions */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5">
+                  <p className="text-xs text-slate-500">
+                    Total <span className="text-base font-extrabold text-slate-900">₹{batch.totalAmount}</span>
+                  </p>
+
+                  {showActions && (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {batch.canCancel && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelBatch(batch)}
+                          disabled={isBusy}
+                          className="cursor-pointer rounded-full border border-red-200 bg-white px-4 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {cancellingKey === batch.key ? "Cancelling..." : "Cancel"}
+                        </button>
+                      )}
+
+                      {batch.allPaid && (
+                        <button
+                          type="button"
+                          onClick={() => openViewTicket(batch)}
+                          className="cursor-pointer rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                        >
+                          View ticket
+                        </button>
+                      )}
+
+                      {batch.canPay && (
+                        <button
+                          type="button"
+                          onClick={() => handlePayBatch(batch)}
+                          disabled={isBusy}
+                          className="cursor-pointer rounded-full bg-gradient-to-r from-red-600 to-red-700 px-5 py-1.5 text-xs font-semibold text-white shadow-md shadow-red-700/25 transition hover:from-red-700 hover:to-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {payingKey === batch.key ? "Opening..." : `Pay ₹${batch.totalAmount}`}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </article>
             );
           })}
         </div>

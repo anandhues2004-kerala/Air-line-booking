@@ -3,6 +3,30 @@ import { Link } from "react-router-dom";
 import axiosInstance from "../axiosinstance";
 import { useAuth } from "./Authprovider";
 
+function PlaneIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z" />
+    </svg>
+  );
+}
+
+function StatCard({ label, value, loading, accent }) {
+  return (
+    <div className={`rounded-2xl border border-slate-200 border-l-4 bg-white px-4 py-3 shadow-sm ${accent.bar}`}>
+      <p className="text-xs font-semibold text-slate-500">{label}</p>
+      <p className={`mt-1 text-2xl font-extrabold ${accent.text}`}>{loading ? "—" : value}</p>
+    </div>
+  );
+}
+
+function statusBadge(status) {
+  const s = String(status || "").toUpperCase();
+  if (s === "CONFIRMED") return "bg-emerald-100 text-emerald-700";
+  if (s === "CANCELLED" || s === "CANCELLED_BY_AIRLINE") return "bg-red-100 text-red-700";
+  return "bg-slate-100 text-slate-700";
+}
+
 export default function UserDashboard() {
   const { user } = useAuth();
   const [bookings, setBookings] = useState([]);
@@ -74,93 +98,56 @@ export default function UserDashboard() {
   }, [bookings, filter]);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      {/* Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-sky-900 via-sky-800 to-indigo-900 p-6 sm:p-8 text-white shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+    <div className="mx-auto max-w-5xl px-4 py-6">
+      {/* Banner */}
+      <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-[#0b1740] to-[#12204f] px-6 py-6 text-white shadow-lg shadow-slate-900/10 sm:px-8">
+        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-sky-200">
-              Passenger Portal
-            </p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-bold">
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               Hello, {user?.username || "Traveler"}
             </h1>
-            <p className="mt-2 text-sm text-sky-100 max-w-xl">
-              Track your upcoming departures, check generated PNRs, and finish
-              pending payments in one place.
+            <p className="mt-1.5 max-w-xl text-sm text-slate-300">
+              See your upcoming trips, check your PNRs and finish pending payments.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3 shrink-0">
+          <div className="flex shrink-0 flex-wrap gap-2.5">
             <Link
               to="/flights"
-              className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-sky-950 hover:bg-sky-50 transition"
+              className="rounded-full bg-gradient-to-r from-red-600 to-red-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-black/30 transition hover:from-red-700 hover:to-red-800"
             >
-              + Book a Flight
+              Book a flight
             </Link>
             <Link
               to="/bookings"
-              className="rounded-lg border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition"
+              className="rounded-full border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
             >
-              Manage Bookings
+              Manage bookings
             </Link>
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="mt-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+        <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
           {error}
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Total Bookings
-          </p>
-          <p className="mt-2 text-3xl font-bold text-slate-900">
-            {loading ? "—" : stats.total}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Upcoming Trips
-          </p>
-          <p className="mt-2 text-3xl font-bold text-sky-600">
-            {loading ? "—" : stats.upcoming}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Confirmed
-          </p>
-          <p className="mt-2 text-3xl font-bold text-emerald-600">
-            {loading ? "—" : stats.confirmed}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Action Needed
-          </p>
-          <p className="mt-2 text-3xl font-bold text-amber-600">
-            {loading ? "—" : stats.unpaid}
-          </p>
-        </div>
+      {/* Stats */}
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total bookings" value={stats.total} loading={loading} accent={{ bar: "border-l-slate-400", text: "text-slate-900" }} />
+        <StatCard label="Upcoming trips" value={stats.upcoming} loading={loading} accent={{ bar: "border-l-sky-500", text: "text-sky-700" }} />
+        <StatCard label="Confirmed" value={stats.confirmed} loading={loading} accent={{ bar: "border-l-emerald-500", text: "text-emerald-600" }} />
+        <StatCard label="Needs payment" value={stats.unpaid} loading={loading} accent={{ bar: "border-l-amber-500", text: "text-amber-600" }} />
       </div>
 
-      {/* Filter Tabs & Booking List */}
-      <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Your Reservations
-          </h2>
+      {/* Reservations */}
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-base font-bold text-slate-900">Your reservations</h2>
 
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 self-start">
+          <div className="inline-flex self-start rounded-full border border-slate-200 bg-slate-50 p-1">
             {[
               { id: "ALL", label: "All" },
               { id: "CONFIRMED", label: "Confirmed" },
@@ -170,9 +157,9 @@ export default function UserDashboard() {
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition ${
                   filter === tab.id
-                    ? "bg-white text-slate-900 shadow-xs"
+                    ? "bg-amber-500 text-white shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -183,21 +170,26 @@ export default function UserDashboard() {
         </div>
 
         {loading ? (
-          <p className="py-8 text-center text-sm text-slate-500">
-            Loading your reservations...
-          </p>
+          <div className="space-y-2 p-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+            ))}
+          </div>
         ) : filteredBookings.length === 0 ? (
-          <div className="py-8 text-center text-sm text-slate-500">
-            No bookings match this filter.{" "}
+          <div className="px-4 py-10 text-center">
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+              <PlaneIcon className="h-5 w-5 rotate-45" />
+            </span>
+            <p className="mt-3 text-sm text-slate-500">No bookings match this filter.</p>
             <Link
               to="/flights"
-              className="font-semibold text-sky-600 hover:underline"
+              className="mt-3 inline-flex rounded-full bg-gradient-to-r from-red-600 to-red-700 px-5 py-2 text-xs font-semibold text-white shadow-md shadow-red-700/25 transition hover:from-red-700 hover:to-red-800"
             >
               Search flights
             </Link>
           </div>
         ) : (
-          <div className="mt-4 divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100">
             {filteredBookings.slice(0, 6).map((b) => {
               const needsPayment =
                 b.payment_status !== "PAID" && b.booking_status !== "CANCELLED";
@@ -205,43 +197,38 @@ export default function UserDashboard() {
               return (
                 <div
                   key={b.id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                 >
-                  <div>
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">
-                        {b.pnr}
-                      </span>
-                      <span className="text-sm font-semibold text-slate-900">
-                        {b.flight?.flight_name || "Flight"} • {b.origin} →{" "}
-                        {b.destination}
-                      </span>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 sm:flex">
+                      <PlaneIcon className="h-4 w-4 rotate-45" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {b.flight?.flight_name || "Flight"} · {b.origin} → {b.destination}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-slate-800">
+                          {b.pnr}
+                        </span>{" "}
+                        · {b.flight?.travel_date || b.travel_date || "—"} · Seat{" "}
+                        <span className="font-medium text-slate-700">
+                          {b.seat?.seat_number || "—"}
+                        </span>{" "}
+                        · ₹{b.price}
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Travel Date:{" "}
-                      <span className="font-medium text-slate-700">
-                        {b.flight?.travel_date || b.travel_date || "—"}
-                      </span>{" "}
-                      | Seat:{" "}
-                      <span className="font-medium text-slate-700">
-                        {b.seat?.seat_number || "—"}
-                      </span>{" "}
-                      | Total:{" "}
-                      <span className="font-medium text-slate-700">
-                        ₹{b.price}
-                      </span>
-                    </p>
                   </div>
 
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusBadge(b.booking_status)}`}>
                       {b.booking_status}
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                         b.payment_status === "PAID"
                           ? "bg-emerald-100 text-emerald-700"
-                          : "bg-amber-100 text-amber-700"
+                          : "bg-amber-100 text-amber-800"
                       }`}
                     >
                       {b.payment_status}
@@ -249,9 +236,9 @@ export default function UserDashboard() {
                     {needsPayment && (
                       <Link
                         to="/bookings"
-                        className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 transition"
+                        className="rounded-full bg-gradient-to-r from-red-600 to-red-700 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:from-red-700 hover:to-red-800"
                       >
-                        Pay Now
+                        Pay now
                       </Link>
                     )}
                   </div>
