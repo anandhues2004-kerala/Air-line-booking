@@ -72,6 +72,6 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         UserProfile.objects.create(
             user=user,
             phone=phone,
-            approval_status="PENDING",
+            approval_status="APPROVED",
         )
         return user

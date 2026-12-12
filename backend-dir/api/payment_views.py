@@ -1,4 +1,5 @@
 from decimal import Decimal
+import logging
 import razorpay
 from django.conf import settings
 from django.db import transaction
@@ -13,11 +14,13 @@ from payments.emails import send_booking_confirmation_email, send_payment_failed
 from payments.models import Payment
 from payments.serializers import PaymentSerializer
 
+logger = logging.getLogger(__name__)
+
 
 def get_razorpay_client():
-    return razorpay.Client(
-        auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET)
-    )
+    key_id = (settings.RAZORPAY_KEY_ID or "").strip()
+    key_secret = (settings.RAZORPAY_KEY_SECRET or "").strip()
+    return razorpay.Client(auth=(key_id, key_secret))
 
 
 class CreateRazorpayOrderView(APIView):
@@ -26,26 +29,41 @@ class CreateRazorpayOrderView(APIView):
     def post(self, request):
         booking_id = request.data.get("booking_id")
         if not booking_id:
-            return Response({"error": "booking_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "booking_id is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         try:
             booking = Booking.objects.select_related(
                 "flight", "seat", "seat__seat_category", "user"
             ).get(pk=booking_id, user=request.user)
         except Booking.DoesNotExist:
-            return Response({"error": "Booking not found."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {"error": "Booking not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         if booking.payment_status == "PAID" or booking.booking_status == "CONFIRMED":
-            return Response({"error": "Booking is already paid."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "Booking is already paid."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         if booking.booking_status == "CANCELLED":
-            return Response({"error": "Booking is cancelled."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "Booking is cancelled."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         # Always calculate amount on the server (never trust client amount)
         amount_inr = Decimal(str(booking.price))
         amount_paise = int((amount_inr * Decimal("100")).quantize(Decimal("1")))
         if amount_paise <= 0:
-            return Response({"error": "Invalid booking amount."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "Invalid booking amount."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         try:
             client = get_razorpay_client()
@@ -57,6 +75,7 @@ class CreateRazorpayOrderView(APIView):
                 }
             )
         except Exception as exc:
+            logger.exception("Failed to create Razorpay order for booking %s", booking.id)
             return Response(
                 {"error": f"Failed to create Razorpay order: {exc}"},
                 status=status.HTTP_502_BAD_GATEWAY,
@@ -73,13 +92,16 @@ class CreateRazorpayOrderView(APIView):
             },
         )
 
+        key_id = (settings.RAZORPAY_KEY_ID or "").strip()
+
         return Response(
             {
                 "order_id": order["id"],
                 "amount": amount_paise,
                 "amount_inr": str(amount_inr),
                 "currency": "INR",
-                "key_id": settings.RAZORPAY_KEY_ID,
+                "key": key_id,
+                "key_id": key_id,
                 "pnr": booking.pnr,
                 "payment": PaymentSerializer(payment).data,
             },
@@ -107,11 +129,16 @@ class VerifyRazorpayPaymentView(APIView):
         try:
             with transaction.atomic():
                 try:
-                    booking = Booking.objects.select_for_update().select_related(
-                        "flight", "seat", "seat__seat_category", "user"
-                    ).get(pk=booking_id, user=request.user)
+                    booking = (
+                        Booking.objects.select_for_update()
+                        .select_related("flight", "seat", "seat__seat_category", "user")
+                        .get(pk=booking_id, user=request.user)
+                    )
                 except Booking.DoesNotExist:
-                    return Response({"error": "Booking not found."}, status=status.HTTP_404_NOT_FOUND)
+                    return Response(
+                        {"error": "Booking not found."},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
 
                 try:
                     payment = Payment.objects.select_for_update().get(
@@ -119,7 +146,10 @@ class VerifyRazorpayPaymentView(APIView):
                         razorpay_order_id=order_id,
                     )
                 except Payment.DoesNotExist:
-                    return Response({"error": "Payment record not found."}, status=status.HTTP_404_NOT_FOUND)
+                    return Response(
+                        {"error": "Payment record not found."},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
 
                 client = get_razorpay_client()
                 try:
@@ -130,12 +160,23 @@ class VerifyRazorpayPaymentView(APIView):
                             "razorpay_signature": signature,
                         }
                     )
-                except Exception:
-                    # Payment signature failed -> mark failed & release seat hold
+                except Exception as exc:
+                    logger.warning(
+                        "Razorpay signature verification failed for booking %s (order %s): %s",
+                        booking.id,
+                        order_id,
+                        exc,
+                    )
                     payment.razorpay_payment_id = payment_id
                     payment.razorpay_signature = signature
                     payment.is_paid = False
-                    payment.save(update_fields=["razorpay_payment_id", "razorpay_signature", "is_paid"])
+                    payment.save(
+                        update_fields=[
+                            "razorpay_payment_id",
+                            "razorpay_signature",
+                            "is_paid",
+                        ]
+                    )
 
                     booking.payment_status = "FAILED"
                     booking.booking_status = "CANCELLED"
@@ -146,16 +187,27 @@ class VerifyRazorpayPaymentView(APIView):
                         seat.is_booked = False
                         seat.save(update_fields=["is_booked"])
 
-                    send_payment_failed_email(booking, reason="Signature verification failed.")
+                    send_payment_failed_email(
+                        booking, reason="Signature verification failed."
+                    )
                     return Response(
-                        {"error": "Payment verification failed. Seat has been released."},
+                        {
+                            "error": "Payment verification failed. Seat has been released.",
+                            "reason": str(exc),
+                        },
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
                 payment.razorpay_payment_id = payment_id
                 payment.razorpay_signature = signature
                 payment.is_paid = True
-                payment.save(update_fields=["razorpay_payment_id", "razorpay_signature", "is_paid"])
+                payment.save(
+                    update_fields=[
+                        "razorpay_payment_id",
+                        "razorpay_signature",
+                        "is_paid",
+                    ]
+                )
 
                 booking.payment_status = "PAID"
                 booking.booking_status = "CONFIRMED"
@@ -180,6 +232,7 @@ class VerifyRazorpayPaymentView(APIView):
                 status=status.HTTP_200_OK,
             )
         except Exception as exc:
+            logger.exception("Unexpected error during payment verification for booking %s", booking_id)
             return Response(
                 {"error": f"Payment verification error: {exc}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

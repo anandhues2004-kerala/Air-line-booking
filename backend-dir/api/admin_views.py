@@ -1,73 +1,221 @@
-from django.contrib.auth.models import User
-from django.core.mail import send_mail
-from django.conf import settings
-from rest_framework import generics, status
-from rest_framework.permissions import IsAdminUser
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import UserProfile
-from accounts.serializers import UserSerializer
-from flights.models import Flight
+from bookings.models import Booking
+from flights.models import Flight, Seat
 from flights.serializers import FlightSerializer
 
+try:
+    from payments.models import Payment
+except ImportError:
+    Payment = None
 
-class PendingUsersView(APIView):
-    permission_classes = [IsAdminUser]
+User = get_user_model()
+
+
+class IsStaffAdmin(IsAuthenticated):
+    def has_permission(self, request, view):
+        return bool(
+            super().has_permission(request, view)
+            and (request.user.is_staff or request.user.is_superuser)
+        )
+
+
+class AdminPendingUsersView(APIView):
+    permission_classes = [IsStaffAdmin]
 
     def get(self, request):
-        profiles = UserProfile.objects.filter(approval_status="PENDING")
-        users = [p.user for p in profiles]
-        return Response(UserSerializer(users, many=True).data, status=status.HTTP_200_OK)
+        qs = User.objects.filter(is_staff=False, is_superuser=False)
+        if hasattr(User, "is_approved"):
+            qs = qs.filter(is_approved=False)
+        else:
+            qs = qs.filter(is_active=False)
+
+        data = [
+            {
+                "user_id": u.id,
+                "username": u.username,
+                "email": u.email,
+                "phone": getattr(u, "phone", ""),
+            }
+            for u in qs.order_by("-id")
+        ]
+        return Response(data, status=status.HTTP_200_OK)
 
 
-class ApproveUserView(APIView):
-    permission_classes = [IsAdminUser]
+class AdminApproveUserView(APIView):
+    permission_classes = [IsStaffAdmin]
 
     def post(self, request, user_id):
-        try:
-            user = User.objects.get(id=user_id)
-            profile, _ = UserProfile.objects.get_or_create(
-                user=user,
-                defaults={"phone": f"TEMP-{user.id}", "approval_status": "PENDING"},
+        action = str(request.data.get("action", "APPROVE")).upper()
+        user = get_object_or_404(User, pk=user_id)
+
+        if action == "APPROVE":
+            if hasattr(user, "is_approved"):
+                user.is_approved = True
+            user.is_active = True
+            user.save()
+            return Response({"status": "APPROVED", "user_id": user.id})
+
+        if action == "REJECT":
+            if hasattr(user, "is_approved"):
+                user.is_approved = False
+            user.is_active = False
+            user.save()
+            return Response({"status": "REJECTED", "user_id": user.id})
+
+        return Response(
+            {"error": "Invalid action. Use APPROVE or REJECT."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class AdminFlightListCreateView(APIView):
+    permission_classes = [IsStaffAdmin]
+
+    def get(self, request):
+        flights = Flight.objects.prefetch_related("seats").order_by("-id")
+        serializer = FlightSerializer(flights, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        serializer = FlightSerializer(data=request.data)
+        if serializer.is_valid():
+            flight = serializer.save()
+            return Response(
+                FlightSerializer(flight).data,
+                status=status.HTTP_201_CREATED,
             )
-        except User.DoesNotExist:
-            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        action = request.data.get("action", "APPROVED").upper()
-        profile.approval_status = "REJECTED" if action == "REJECTED" else "APPROVED"
-        profile.save()
 
-        if profile.approval_status == "APPROVED" and user.email:
-            send_mail(
-                subject="AirBooking Account Approved",
-                message=f"Hello {user.username}, your account is now approved. You can log in now.",
-                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@airbooking.com"),
-                recipient_list=[user.email],
-                fail_silently=True,
+class AdminFlightDeleteView(APIView):
+    permission_classes = [IsStaffAdmin]
+
+    def delete(self, request, flight_id):
+        with transaction.atomic():
+            flight = get_object_or_404(Flight, pk=flight_id)
+            seat_ids = list(flight.seats.values_list("id", flat=True))
+            flight.delete()
+            if seat_ids:
+                Seat.objects.filter(id__in=seat_ids).update(is_booked=False)
+        return Response(
+            {"message": f"Flight #{flight_id} deleted."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminBookingListView(APIView):
+    permission_classes = [IsStaffAdmin]
+
+    def get(self, request):
+        bookings = (
+            Booking.objects.select_related("user", "flight", "seat", "seat__seat_category")
+            .order_by("-id")
+        )
+        data = [
+            {
+                "id": b.id,
+                "pnr": getattr(b, "pnr", "") or getattr(b, "booking_reference", ""),
+                "username": getattr(b.user, "username", ""),
+                "email": getattr(b.user, "email", ""),
+                "flight_name": getattr(b.flight, "flight_name", ""),
+                "origin": getattr(b.flight, "origin", ""),
+                "destination": getattr(b.flight, "destination", ""),
+                "travel_date": getattr(b.flight, "travel_date", ""),
+                "seat_number": getattr(b.seat, "seat_number", ""),
+                "amount": str(
+                    getattr(b, "amount", None)
+                    or getattr(b, "total_price", None)
+                    or getattr(b.seat, "price", None)
+                    or getattr(b.flight, "price", 0)
+                ),
+                "booking_status": getattr(b, "booking_status", getattr(b, "status", "")),
+                "payment_status": getattr(b, "payment_status", ""),
+                "created_at": getattr(b, "booking_time", getattr(b, "created_at", "")),
+            }
+            for b in bookings
+        ]
+        return Response(data, status=status.HTTP_200_OK)
+
+
+class AdminPaymentListView(APIView):
+    permission_classes = [IsStaffAdmin]
+
+    def get(self, request):
+        if Payment is not None:
+            payments = (
+                Payment.objects.select_related(
+                    "booking", "booking__user", "booking__flight", "booking__seat"
+                )
+                .order_by("-created_at", "-id")
             )
+            data = []
+            for p in payments:
+                b = getattr(p, "booking", None)
+                pnr = getattr(b, "pnr", "") if b else ""
+                user_name = getattr(getattr(b, "user", None), "username", "") if b else ""
+                flight_name = getattr(getattr(b, "flight", None), "flight_name", "") if b else ""
+                seat_num = getattr(getattr(b, "seat", None), "seat_number", "") if b else ""
+                booking_label = " - ".join(
+                    [part for part in [pnr, user_name, flight_name, seat_num] if part]
+                ) or (f"Booking #{b.id}" if b else "—")
 
-        return Response({"status": profile.approval_status, "user_id": user.id}, status=status.HTTP_200_OK)
+                is_paid_val = getattr(p, "is_paid", None)
+                if is_paid_val is None:
+                    raw_status = str(getattr(p, "status", "")).upper()
+                    is_paid_val = raw_status in {"PAID", "CAPTURED", "SUCCESS", "COMPLETED"}
 
+                created_val = getattr(p, "created_at", None)
+                created_iso = (
+                    created_val.isoformat()
+                    if hasattr(created_val, "isoformat")
+                    else str(created_val or "")
+                )
 
-class AdminFlightListCreateView(generics.ListCreateAPIView):
-    permission_classes = [IsAdminUser]
-    queryset = Flight.objects.all()
-    serializer_class = FlightSerializer
+                data.append(
+                    {
+                        "id": p.id,
+                        "booking_id": getattr(p, "booking_id", None),
+                        "booking_label": booking_label,
+                        "username": user_name,
+                        "flight_name": flight_name,
+                        "seat_number": seat_num,
+                        "razorpay_order_id": getattr(p, "razorpay_order_id", "") or "-",
+                        "razorpay_payment_id": getattr(p, "razorpay_payment_id", "") or "-",
+                        "amount": str(getattr(p, "amount", 0)),
+                        "is_paid": bool(is_paid_val),
+                        "status": "PAID" if is_paid_val else "UNPAID",
+                        "created_at": created_iso,
+                    }
+                )
+            return Response(data, status=status.HTTP_200_OK)
 
-
-class AdminFlightStatusView(APIView):
-    permission_classes = [IsAdminUser]
-
-    def put(self, request, pk):
-        try:
-            flight = Flight.objects.get(pk=pk)
-        except Flight.DoesNotExist:
-            return Response({"error": "Flight not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        new_status = request.data.get("status")
-        if new_status:
-            flight.status = new_status
-            flight.save()
-
-        return Response(FlightSerializer(flight).data, status=status.HTTP_200_OK)
+        bookings = Booking.objects.select_related("user", "flight", "seat").order_by("-id")
+        data = [
+            {
+                "id": b.id,
+                "booking_id": b.id,
+                "booking_label": f"Booking #{b.id}",
+                "username": getattr(b.user, "username", ""),
+                "flight_name": getattr(b.flight, "flight_name", ""),
+                "seat_number": getattr(b.seat, "seat_number", ""),
+                "razorpay_order_id": getattr(b, "razorpay_order_id", "") or "-",
+                "razorpay_payment_id": getattr(b, "razorpay_payment_id", "") or "-",
+                "amount": str(
+                    getattr(b, "amount", None)
+                    or getattr(b.seat, "price", None)
+                    or getattr(b.flight, "price", 0)
+                ),
+                "is_paid": str(getattr(b, "payment_status", "")).upper() == "PAID",
+                "status": getattr(b, "payment_status", "PENDING"),
+                "created_at": getattr(b, "booking_time", getattr(b, "created_at", "")),
+            }
+            for b in bookings
+        ]
+        return Response(data, status=status.HTTP_200_OK)

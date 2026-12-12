@@ -1,6 +1,14 @@
 from django.urls import path
+from api.admin_views import (
+    AdminApproveUserView,
+    AdminBookingListView,
+    AdminFlightDeleteView,
+    AdminFlightListCreateView,
+    AdminPaymentListView,
+    AdminPendingUsersView,
+)
 from api.auth_views import LoginView, MeView, RefreshView, RegisterView
-from api.booking_views import BookingDetailView, BookingView
+from api.booking_views import BookingCancelView, BookingDetailView, BookingView
 from api.flight_views import FlightDetailView, FlightSearchView
 from api.payment_views import CreateRazorpayOrderView, VerifyRazorpayPaymentView
 
@@ -15,7 +23,15 @@ urlpatterns = [
 
     path("bookings/", BookingView.as_view(), name="booking-list-create"),
     path("bookings/<int:pk>/", BookingDetailView.as_view(), name="booking-detail"),
+    path("bookings/<int:pk>/cancel/", BookingCancelView.as_view(), name="booking-cancel"),
 
     path("payments/create-order/", CreateRazorpayOrderView.as_view(), name="create-razorpay-order"),
     path("payments/verify/", VerifyRazorpayPaymentView.as_view(), name="verify-razorpay-payment"),
+
+    path("admin/users/pending/", AdminPendingUsersView.as_view(), name="admin-pending-users"),
+    path("admin/users/<int:user_id>/approve/", AdminApproveUserView.as_view(), name="admin-approve-user"),
+    path("admin/flights/", AdminFlightListCreateView.as_view(), name="admin-flights"),
+    path("admin/flights/<int:flight_id>/", AdminFlightDeleteView.as_view(), name="admin-flight-delete"),
+    path("admin/bookings/", AdminBookingListView.as_view(), name="admin-bookings"),
+    path("admin/payments/", AdminPaymentListView.as_view(), name="admin-payments"),
 ]

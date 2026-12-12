@@ -17,9 +17,14 @@ class RegisterView(APIView):
         serializer = UserRegisterSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()
+            profile = UserProfile.objects.filter(user=user).first()
+            if profile and getattr(profile, "approval_status", None) != "APPROVED":
+                profile.approval_status = "APPROVED"
+                profile.save(update_fields=["approval_status"])
+
             return Response(
                 {
-                    "message": "Registered successfully. Waiting for admin approval.",
+                    "message": "Registered successfully.",
                     "user": UserSerializer(user).data,
                 },
                 status=status.HTTP_201_CREATED,
@@ -36,13 +41,14 @@ class LoginView(APIView):
         user = authenticate(username=username, password=password)
 
         if not user:
-            return Response({"error": "Invalid Credentials"}, status=status.HTTP_401_UNAUTHORIZED)
-
-        profile = UserProfile.objects.filter(user=user).first()
-        if not user.is_staff and (not profile or profile.approval_status != "APPROVED"):
-            current_status = profile.approval_status if profile else "PENDING"
             return Response(
-                {"error": f"Account status is {current_status}. Admin approval required."},
+                {"error": "Invalid Credentials"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if not user.is_active:
+            return Response(
+                {"error": "Account is inactive."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
