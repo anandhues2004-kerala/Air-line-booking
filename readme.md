@@ -82,7 +82,7 @@ FlightBooking/
 │   │   └── Approuter.jsx         # Protected & public application routes
 │   └── package.json
 ├── docs/
-│   └── screenshots/              # Extracted UI screenshots from project documentation
+│   └── screenshots/              # Project UI screenshots
 └── README.md
 ```
 
@@ -90,17 +90,13 @@ FlightBooking/
 
 ## 📸 Application Screenshots
 
-> **Note:** Export the 13 pages from `Scan document20261212_204404.pdf` into `docs/screenshots/` using the filenames listed below so all previews render directly in GitHub/Markdown viewers.
+> **Note:** Place your screenshot files inside `docs/screenshots/` (or update the relative path if stored in the root directory) so GitHub renders every image directly.
 
 ### 1. Authentication & Security Flow
 
-| Passenger Registration | Passenger Login |
-| :---: | :---: |
-| ![Create Account](docs/screenshots/07-register.png)<br>*Account creation with admin approval notice (PDF Page 7)* | ![Welcome Back Login](docs/screenshots/06-login.png)<br>*Secure sign-in for passengers and admins (PDF Page 6)* |
-
-| Forgot Password | Reset Password |
-| :---: | :---: |
-| ![Forgot Password](docs/screenshots/02-forgot-password.png)<br>*Request time-limited password reset link via email (PDF Page 2)* | ![Reset Password](docs/screenshots/05-reset-password.png)<br>*Set and confirm new account password (PDF Page 5)* |
+| Passenger Registration | Forgot Password | Reset Password |
+| :---: | :---: | :---: |
+| ![Create Account](docs/screenshots/download%20\(9\).png)<br>*Account creation with admin approval notice* | ![Forgot Password](docs/screenshots/download%20\(4\).png)<br>*Request time-limited password reset link via email* | ![Reset Password](docs/screenshots/download%20\(17\).png)<br>*Set and confirm new account password* |
 
 ---
 
@@ -108,23 +104,23 @@ FlightBooking/
 
 | Flight Search | Interactive Cabin Seat Map |
 | :---: | :---: |
-| ![Search Flights](docs/screenshots/01-flight-search.png)<br>*Filter upcoming flights by origin, destination & date (PDF Page 1)* | ![Seat Selection](docs/screenshots/09-seat-selection.png)<br>*Select seats across Business & Economy with live total (PDF Page 9)* |
+| ![Search Flights](docs/screenshots/download%20\(10\).png)<br>*Filter upcoming flights by origin, destination & date* | ![Seat Selection](docs/screenshots/download%20\(15\).jpg)<br>*Select seats across Business & Economy with live total* |
 
 | Razorpay Payment Gateway |
 | :---: |
-| ![Razorpay Checkout](docs/screenshots/12-razorpay-payment.png)<br>*Integrated Razorpay modal supporting Cards, Netbanking & Pay Later (PDF Page 12)* |
+| ![Razorpay Checkout](docs/screenshots/download%20\(11\).png)<br>*Integrated Razorpay modal supporting Cards, Netbanking & Pay Later* |
 
 ---
 
-### 3. Passenger Dashboard, E-Tickets & Email Confirmation
+### 3. Passenger Dashboard, Bookings, E-Tickets & Email Confirmation
 
 | Passenger Dashboard | My Bookings & Refunds |
 | :---: | :---: |
-| ![Passenger Dashboard](docs/screenshots/08-passenger-dashboard.png)<br>*Summary of total bookings, upcoming trips & pending payments (PDF Page 8)* | ![My Bookings](docs/screenshots/11-my-bookings.png)<br>*Manage confirmed tickets, pending payments & airline refunds (PDF Page 11)* |
+| ![Passenger Dashboard](docs/screenshots/download%20\(13\).jpg)<br>*Summary of total bookings, upcoming trips & pending payments* | ![My Bookings](docs/screenshots/download%20\(12\).jpg)<br>*Manage confirmed tickets, pending payments & airline refunds* |
 
-| Confirmed Printable E-Ticket | Automated Email Confirmation |
+| Confirmed Printable E-Ticket | Booking Confirmation Email |
 | :---: | :---: |
-| ![Confirmed E-Ticket](docs/screenshots/10-confirmed-eticket.png)<br>*Multi-passenger confirmed e-ticket with individual PNRs (PDF Page 10)* | ![Email Confirmation](docs/screenshots/03-email-confirmation.png)<br>*Instant booking confirmation email with PNR & Razorpay Payment ID (PDF Pages 3 & 13)* |
+| ![Confirmed E-Ticket](docs/screenshots/download%20\(14\).png)<br>*Multi-passenger confirmed e-ticket with individual PNRs* | ![Booking Confirmation Email](docs/screenshots/WhatsApp%20Image%202026-12-12%20at%208.37.02%20PM.jpeg)<br>*Automated PNR confirmation email with flight, seat & Razorpay payment ID* |
 
 ---
 
@@ -132,7 +128,7 @@ FlightBooking/
 
 | Admin Dashboard — Flights, Seat Inventory & Revenue |
 | :---: |
-| ![Admin Dashboard](docs/screenshots/04-admin-dashboard.png)<br>*Manage scheduled flights, seat categories/pricing, bookings, and revenue metrics (PDF Page 4)* |
+| ![Admin Dashboard](docs/screenshots/download%20\(18\).jpg)<br>*Manage scheduled flights, seat categories/pricing, bookings, and revenue metrics* |
 
 ---
 
