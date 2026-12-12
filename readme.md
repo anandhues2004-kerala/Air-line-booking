@@ -1,207 +1,215 @@
-# ✈️ SkyBook — Flight Booking & Reservation System
+# ✈️ SkyBook
 
-**Lowest fares. Instant PNR.**
+**Full-stack flight reservation and airline operations platform.**
 
-SkyBook is a full-stack flight reservation and airline operations platform built with **React (Vite + Tailwind CSS)** and **Django REST Framework**. It enables passengers to search upcoming flights, pick interactive cabin seats across Economy, Business, and First Class, pay securely via **Razorpay**, receive instant **PNR** e-tickets and email confirmations, and empowers administrators to manage schedules, seat inventory, bookings, and revenue.
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![Django](https://img.shields.io/badge/Django-5.x-092E20?logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/DRF-REST_API-A30000)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451)
 
----
-
-## 📋 Table of Contents
-
-* [Key Features](#-key-features)
-* [Tech Stack](#-tech-stack)
-* [Project Structure](#-project-structure)
-* [Application Screenshots](#-application-screenshots)
-* [API Endpoints Overview](#-api-endpoints-overview)
-* [Getting Started](#-getting-started)
-  * [Backend Setup (Django)](#1-backend-setup-django)
-  * [Frontend Setup (React + Vite)](#2-frontend-setup-react--vite)
-* [Environment Variables](#-environment-variables)
+SkyBook lets passengers search flights, choose seats on an interactive cabin map, pay through Razorpay, and receive an instant PNR e-ticket by email. Administrators manage flight schedules, seat inventory, bookings, and revenue from a dedicated dashboard.
 
 ---
 
-## ✨ Key Features
+## Table of Contents
 
-### 🧳 Passenger Experience
-
-* **Authentication & Account Recovery:** User registration (with admin approval workflow), JWT-based sign-in, and secure email-based **Forgot Password / Reset Password** flow.
-* **Smart Flight Search:** Filter active, non-expired flights by **Origin**, **Destination**, and **Travel Date**, with real-time seat availability counts.
-* **Interactive Seat Map:** Visual cabin layout segmented by **First Class**, **Business**, and **Economy** showing *Available*, *Selected*, and *Booked* seats with live fare calculation.
-* **Razorpay Payment Integration:** Seamless checkout supporting Cards, Netbanking, and Pay Later in Test/Live modes.
-* **Instant PNR & E-Tickets:** Automatic PNR generation (e.g., `PNR0289C0B`), printable confirmed e-tickets, booking cancellation, and automated email confirmations.
-* **Passenger Dashboard:** Track total bookings, upcoming trips, confirmed reservations, pending payments, and automatic 100% refund status when flights are cancelled by the airline.
-
-### 🛠️ Admin Operations & Control
-
-* **Live Analytics Cards:** Real-time metrics for Scheduled Flights, Total Seats, Total Bookings, and Daily/Monthly/Yearly paid revenue.
-* **Flight Schedule Management:** Create new flights, update statuses (`SCHEDULED`, `DEPARTED`, `CANCELLED`), and automatically hide expired flights from active listings.
-* **Dynamic Seat Inventory:** Add single, comma-separated, or bulk-generated seats per cabin category (`ECONOMY`, `BUSINESS`, `FIRST`) with custom pricing.
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [API Reference](#api-reference)
+- [Security Notes](#security-notes)
 
 ---
 
-## 🧱 Tech Stack
+## Features
+
+**Passengers**
+
+- Registration with admin approval, JWT login, and email-based password reset
+- Flight search by origin, destination, and date with live seat availability (expired and cancelled flights are excluded)
+- Interactive seat map for First, Business, and Economy cabins with live fare calculation
+- Razorpay checkout (cards, netbanking, pay later)
+- Instant PNR generation, printable e-tickets, email confirmation, and booking cancellation
+- Dashboard for bookings, upcoming trips, pending payments, and automatic full refunds on airline-cancelled flights
+
+**Administrators**
+
+- Live metrics: scheduled flights, total seats, total bookings, and daily, monthly, and yearly revenue
+- Flight management: create flights and update status (`SCHEDULED`, `DEPARTED`, `CANCELLED`)
+- Seat inventory: add single, comma-separated, or bulk-generated seats per cabin (`ECONOMY`, `BUSINESS`, `FIRST`) with custom pricing
+
+---
+
+## Screenshots
+
+| Register | Forgot Password | Reset Password |
+| :---: | :---: | :---: |
+| ![Register](./docs/screenshots/create-account.png) | ![Forgot Password](./docs/screenshots/forgot-password.png) | ![Reset Password](./docs/screenshots/reset-password.png) |
+
+| Flight Search | Seat Selection | Razorpay Checkout |
+| :---: | :---: | :---: |
+| ![Flight Search](./docs/screenshots/flight-search.png) | ![Seat Selection](./docs/screenshots/seat-selection.png) | ![Razorpay Checkout](./docs/screenshots/razorpay-checkout.png) |
+
+| Passenger Dashboard | My Bookings | E-Ticket |
+| :---: | :---: | :---: |
+| ![Dashboard](./docs/screenshots/passenger-dashboard.png) | ![My Bookings](./docs/screenshots/my-bookings.png) | ![E-Ticket](./docs/screenshots/confirmed-ticket.png) |
+
+| Confirmation Email | Admin Dashboard |
+| :---: | :---: |
+| ![Email](./docs/screenshots/booking-confirmation-email.jpeg) | ![Admin Dashboard](./docs/screenshots/admin-dashboard.png) |
+
+---
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+    participant P as Passenger (React)
+    participant API as Django REST API
+    participant RP as Razorpay
+    participant M as SMTP
+
+    P->>API: Search flights
+    P->>API: Create booking (selected seats)
+    API-->>P: Booking + PNR (payment pending)
+    P->>API: Create payment order
+    API->>RP: Create order
+    RP-->>P: Checkout
+    P->>API: Verify payment signature
+    API->>RP: Validate
+    API-->>P: Booking confirmed
+    API->>M: Send PNR confirmation email
+```
+
+---
+
+## Tech Stack
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | React 18, React Router DOM, Tailwind CSS, Vite |
-| **Backend** | Python, Django, Django REST Framework (DRF) |
-| **Authentication** | JWT / Token Authentication + Django Password Reset Tokens |
-| **Payments** | Razorpay Checkout & Order Verification |
-| **Database** | MySQL / SQLite (Django ORM) |
-| **Notifications** | Django SMTP Email Service (PNR & Password Reset emails) |
+| Frontend | React 18, React Router, Tailwind CSS, Vite |
+| Backend | Python, Django, Django REST Framework |
+| Auth | JWT, Django password reset tokens |
+| Payments | Razorpay Checkout and order verification |
+| Database | MySQL (Django ORM) |
+| Email | Django SMTP |
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 FlightBooking/
 ├── backend-dir/
-│   ├── api/
-│   │   ├── flight_views.py       # FlightSearchView & FlightDetailView (excludes expired/cancelled)
-│   │   └── urls.py               # /api/v1/ route mappings
-│   ├── accounts/                 # User registration, JWT login, forgot/reset password
-│   ├── flights/
-│   │   ├── models.py             # Flight, FlightSeatCategory, Seat models
-│   │   ├── serializers.py        # Flight, Seat & availability serializers
-│   │   └── views.py              # Admin flight & seat management endpoints
-│   ├── bookings/                 # PNR generation, reservation lifecycle & cancellations
-│   ├── payments/                 # Razorpay order creation, verification & refunds
+│   ├── api/          # Route mappings and flight search/detail views
+│   ├── accounts/     # Registration, JWT login, password reset
+│   ├── flights/      # Flight, seat category and seat models; admin endpoints
+│   ├── bookings/     # PNR generation, reservations, cancellations
+│   ├── payments/     # Razorpay orders, verification, refunds
 │   └── manage.py
-├── frontend-dir/
-│   ├── src/
-│   │   ├── componets/
-│   │   │   ├── Login.jsx
-│   │   │   ├── Register.jsx
-│   │   │   ├── ForgotPassword.jsx
-│   │   │   ├── ResetPassword.jsx
-│   │   │   ├── FlightSearch.jsx
-│   │   │   ├── AdminDashboard.jsx
-│   │   │   └── ...
-│   │   ├── Authprovider.jsx      # Global auth context & token persistence
-│   │   └── Approuter.jsx         # Protected & public application routes
-│   └── package.json
-├── docs/
-│   └── screenshots/              # Project UI screenshots
+├── frontend-react/
+│   └── flightbooking/
+│       ├── src/      # Components, routes, auth context
+│       └── package.json
+├── docs/screenshots/
 └── README.md
 ```
 
 ---
 
-## 📸 Application Screenshots
+## Getting Started
 
-> **Note:** Place your screenshot files inside `docs/screenshots/` (or update the relative path if stored in the root directory) so GitHub renders every image directly.
+### Prerequisites
 
-### 1. Authentication & Security Flow
+- Python 3.10+
+- Node.js 18+
+- MySQL 8
+- A Razorpay account (test keys are enough for development)
 
-| Passenger Registration | Forgot Password | Reset Password |
-| :---: | :---: | :---: |
-| ![Create Account](docs/screenshots/download%20\(9\).png)<br>*Account creation with admin approval notice* | ![Forgot Password](docs/screenshots/download%20\(4\).png)<br>*Request time-limited password reset link via email* | ![Reset Password](docs/screenshots/download%20\(17\).png)<br>*Set and confirm new account password* |
-
----
-
-### 2. Flight Search, Seat Selection & Checkout
-
-| Flight Search | Interactive Cabin Seat Map |
-| :---: | :---: |
-| ![Search Flights](docs/screenshots/download%20\(10\).png)<br>*Filter upcoming flights by origin, destination & date* | ![Seat Selection](docs/screenshots/download%20\(15\).jpg)<br>*Select seats across Business & Economy with live total* |
-
-| Razorpay Payment Gateway |
-| :---: |
-| ![Razorpay Checkout](docs/screenshots/download%20\(11\).png)<br>*Integrated Razorpay modal supporting Cards, Netbanking & Pay Later* |
-
----
-
-### 3. Passenger Dashboard, Bookings, E-Tickets & Email Confirmation
-
-| Passenger Dashboard | My Bookings & Refunds |
-| :---: | :---: |
-| ![Passenger Dashboard](docs/screenshots/download%20\(13\).jpg)<br>*Summary of total bookings, upcoming trips & pending payments* | ![My Bookings](docs/screenshots/download%20\(12\).jpg)<br>*Manage confirmed tickets, pending payments & airline refunds* |
-
-| Confirmed Printable E-Ticket | Booking Confirmation Email |
-| :---: | :---: |
-| ![Confirmed E-Ticket](docs/screenshots/download%20\(14\).png)<br>*Multi-passenger confirmed e-ticket with individual PNRs* | ![Booking Confirmation Email](docs/screenshots/WhatsApp%20Image%202026-12-12%20at%208.37.02%20PM.jpeg)<br>*Automated PNR confirmation email with flight, seat & Razorpay payment ID* |
-
----
-
-### 4. Admin Operations & Control Dashboard
-
-| Admin Dashboard — Flights, Seat Inventory & Revenue |
-| :---: |
-| ![Admin Dashboard](docs/screenshots/download%20\(18\).jpg)<br>*Manage scheduled flights, seat categories/pricing, bookings, and revenue metrics* |
-
----
-
-## 🔌 API Endpoints Overview
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/register/` | Register a new passenger account |
-| `POST` | `/api/v1/auth/login/` | Authenticate user and obtain JWT tokens |
-| `POST` | `/api/v1/auth/forgot-password/` | Send password reset link to registered email |
-| `POST` | `/api/v1/auth/reset-password/confirm/` | Confirm `uid` + `token` and update password |
-| `GET` | `/api/v1/flights/` | Search active, non-expired flights (`origin`, `destination`, `date`) |
-| `GET` | `/api/v1/flights/<id>/` | Retrieve flight details, seat categories & seat availability |
-| `POST` | `/api/v1/bookings/` | Create reservation & generate PNR |
-| `POST` | `/api/v1/payments/create-order/` | Initialize Razorpay payment order |
-| `POST` | `/api/v1/payments/verify/` | Verify payment signature & confirm booking |
-
----
-
-## 🚀 Getting Started
-
-### 1. Backend Setup (Django)
+### Backend
 
 ```bash
 cd backend-dir
 python -m venv venv
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-# source venv/bin/activate
-
+venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-The API server will start at `http://127.0.0.1:8000`.
+API: `http://127.0.0.1:8000`
 
-### 2. Frontend Setup (React + Vite)
+### Frontend
 
 ```bash
-cd frontend-dir
+cd frontend-react/flightbooking
 npm install
 npm run dev
 ```
 
-The React app will start at `http://localhost:5173`.
+App: `http://127.0.0.1:5173`
 
 ---
 
-## 🔐 Environment Variables
+## Environment Variables
 
-Create a `.env` file inside `frontend-dir/`:
+**`frontend-react/flightbooking/.env`**
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
-VITE_RAZORPAY_KEY_ID=your_razorpay_test_key_id
+VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
 ```
 
-Create a `.env` file inside `backend-dir/`:
+**`backend-dir/.env`**
 
 ```env
 SECRET_KEY=your-django-secret-key
 DEBUG=True
 ALLOWED_HOSTS=127.0.0.1,localhost
 CORS_ALLOWED_ORIGINS=http://localhost:5173
-RAZORPAY_KEY_ID=your_razorpay_test_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
+RAZORPAY_KEY_ID=your_razorpay_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 EMAIL_HOST_USER=your-email@gmail.com
 EMAIL_HOST_PASSWORD=your-app-password
 ```
 
+Create an empty MySQL database and set its credentials in the Django `DATABASES` setting before running migrations.
+
 ---
 
-© 2026 **SkyBook**. All rights reserved.
+## API Reference
+
+Base path: `/api/v1/`
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/auth/register/` | Register a passenger account |
+| `POST` | `/auth/login/` | Obtain JWT tokens |
+| `POST` | `/auth/forgot-password/` | Email a password reset link |
+| `POST` | `/auth/reset-password/confirm/` | Confirm `uid` and `token`, set new password |
+| `GET` | `/flights/` | Search flights (`origin`, `destination`, `date`) |
+| `GET` | `/flights/<id>/` | Flight details, seat categories, availability |
+| `POST` | `/bookings/` | Create a reservation and generate a PNR |
+| `POST` | `/payments/create-order/` | Create a Razorpay order |
+| `POST` | `/payments/verify/` | Verify payment signature and confirm booking |
+
+---
+
+## Security Notes
+
+- Never commit `.env` files, `venv/`, or `node_modules/`. Add them to `.gitignore`.
+- Payments are confirmed only after server-side verification of the Razorpay signature.
+- Set `DEBUG=False` and restrict `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS` in production.
+- Use Razorpay live keys and a dedicated SMTP account only in production environments.
+
+---
+
+© 2026 SkyBook. All rights reserved.
