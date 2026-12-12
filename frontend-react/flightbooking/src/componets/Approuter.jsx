@@ -6,6 +6,8 @@ import PrivateRoutes from "./PrivateRoutes";
 import Publicroutes from "./Publicroutes";
 import Login from "./Login";
 import Register from "./Register";
+import ForgotPassword from "./ForgotPassword";
+import ResetPassword from "./ResetPassword";
 import UserDashboard from "./UserDashboard";
 import AdminDashboard from "./AdminDashboard";
 import FlightSearch from "./FlightSearch";
@@ -46,6 +48,22 @@ export default function Approuter() {
             element={
               <Publicroutes>
                 <Register />
+              </Publicroutes>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <Publicroutes>
+                <ForgotPassword />
+              </Publicroutes>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <Publicroutes>
+                <ResetPassword />
               </Publicroutes>
             }
           />

@@ -12,6 +12,7 @@ from api.admin_views import (
 from api.auth_views import LoginView, MeView, RefreshView, RegisterView
 from api.booking_views import BookingCancelView, BookingDetailView, BookingView
 from api.flight_views import FlightDetailView, FlightSearchView
+from api.password_reset_views import ForgotPasswordView, ResetPasswordConfirmView
 from api.payment_views import CreateRazorpayOrderView, VerifyRazorpayPaymentView
 
 urlpatterns = [
@@ -19,6 +20,12 @@ urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="login"),
     path("auth/refresh/", RefreshView.as_view(), name="token_refresh"),
     path("auth/me/", MeView.as_view(), name="me"),
+    path("auth/forgot-password/", ForgotPasswordView.as_view(), name="forgot-password"),
+    path(
+        "auth/reset-password/confirm/",
+        ResetPasswordConfirmView.as_view(),
+        name="reset-password-confirm",
+    ),
 
     path("flights/search/", FlightSearchView.as_view(), name="flight-search"),
     path("flights/<int:pk>/", FlightDetailView.as_view(), name="flight-detail"),

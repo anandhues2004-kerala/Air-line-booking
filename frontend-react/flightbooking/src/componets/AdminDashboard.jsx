@@ -231,9 +231,8 @@ function AddSeatCard({
 }
 
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState("USERS");
+  const [activeTab, setActiveTab] = useState("FLIGHTS");
   const [search, setSearch] = useState("");
-  const [pendingUsers, setPendingUsers] = useState([]);
   const [flights, setFlights] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -271,14 +270,12 @@ export default function AdminDashboard() {
     setLoading(true);
     setError("");
     try {
-      const [usersRes, flightsRes, bookingsRes, paymentsRes] = await Promise.all([
-        axiosInstance.get("/admin/users/pending/"),
+      const [flightsRes, bookingsRes, paymentsRes] = await Promise.all([
         axiosInstance.get("/admin/flights/"),
         axiosInstance.get("/admin/bookings/"),
         axiosInstance.get("/admin/payments/"),
       ]);
       const flightList = extractList(flightsRes.data, ["flights"]);
-      setPendingUsers(extractList(usersRes.data, ["pending_users", "users"]));
       setFlights(flightList);
       setBookings(extractList(bookingsRes.data, ["bookings"]));
       setPayments(extractList(paymentsRes.data, ["payments"]));
@@ -305,20 +302,6 @@ export default function AdminDashboard() {
   }, []);
 
   const seats = useMemo(() => buildSeatsFromFlights(flights), [flights]);
-
-  const handleUserDecision = async (userId, action) => {
-    setError("");
-    setStatusMsg("");
-    try {
-      await axiosInstance.post(`/admin/users/${userId}/approve/`, { action });
-      setPendingUsers((prev) => prev.filter((u) => u.user_id !== userId));
-      setStatusMsg(
-        `User #${userId} ${action === "REJECT" ? "rejected" : "approved"}.`
-      );
-    } catch (err) {
-      setError(formatApiError(err, "Failed to update user status."));
-    }
-  };
 
   const handleCreateFlight = async (e) => {
     e.preventDefault();
@@ -536,16 +519,6 @@ export default function AdminDashboard() {
 
   const q = search.trim().toLowerCase();
 
-  const filteredUsers = useMemo(() => {
-    if (!q) return pendingUsers;
-    return pendingUsers.filter(
-      (u) =>
-        u.username?.toLowerCase().includes(q) ||
-        u.email?.toLowerCase().includes(q) ||
-        String(u.phone || "").toLowerCase().includes(q)
-    );
-  }, [pendingUsers, q]);
-
   const filteredFlights = useMemo(() => {
     if (!q) return flights;
     return flights.filter(
@@ -608,18 +581,18 @@ export default function AdminDashboard() {
 
   const kpiCards = [
     {
-      label: "Pending Approvals",
-      value: loading ? "—" : pendingUsers.length,
-      valueClass: "text-amber-600",
-      tab: "USERS",
-      action: "Review →",
-    },
-    {
       label: "Scheduled Flights",
       value: loading ? "—" : flights.length,
       valueClass: "text-slate-900",
       tab: "FLIGHTS",
       action: "Manage →",
+    },
+    {
+      label: "Total Seats",
+      value: loading ? "—" : seats.length,
+      valueClass: "text-sky-700",
+      tab: "SEATS",
+      action: "Inspect →",
     },
     {
       label: "Total Bookings",
@@ -657,31 +630,20 @@ export default function AdminDashboard() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Top Bar */}
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
-        <div>
-          <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-            Operations & Control
-          </span>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-            Admin Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Approve passengers, manage flights, view bookings, and track revenue.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={loadAdminData}
-          disabled={loading}
-          className="self-start rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer md:self-auto"
-        >
-          {loading ? "Refreshing..." : "Refresh Data"}
-        </button>
+      {/* Header */}
+      <div className="border-b border-slate-200 pb-6">
+        <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          Operations & Control
+        </span>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+          Admin Dashboard
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Manage flights, seat categories, bookings, and payment revenue.
+        </p>
       </div>
 
-      {/* Overview Cards */}
+      {/* KPI Cards */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((card) => (
           <div
@@ -707,7 +669,7 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      {/* Daily / Monthly / Yearly Summary */}
+      {/* Period Summary */}
       <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
         {periodCards.map((item) => (
           <div
@@ -748,7 +710,6 @@ export default function AdminDashboard() {
       <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="inline-flex flex-wrap self-start rounded-xl bg-slate-100 p-1">
           {[
-            ["USERS", `Pending Users (${pendingUsers.length})`],
             ["FLIGHTS", `Flights (${flights.length})`],
             ["SEATS", `Seats (${seats.length})`],
             ["BOOKINGS", `Bookings (${bookings.length})`],
@@ -781,56 +742,6 @@ export default function AdminDashboard() {
       {loading ? (
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
           Loading admin data...
-        </div>
-      ) : activeTab === "USERS" ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h2 className="mb-4 text-lg font-semibold text-slate-900">
-            Accounts Awaiting Approval
-          </h2>
-
-          {filteredUsers.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-500">
-              No pending users found.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {filteredUsers.map((u) => (
-                <div
-                  key={u.user_id}
-                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {u.username}{" "}
-                      <span className="font-normal text-slate-500">
-                        ({u.email})
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      User ID: #{u.user_id} • Phone: {u.phone || "Not provided"}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleUserDecision(u.user_id, "APPROVE")}
-                      className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleUserDecision(u.user_id, "REJECT")}
-                      className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       ) : activeTab === "FLIGHTS" ? (
         <div className="mt-6 space-y-6">
@@ -967,8 +878,10 @@ export default function AdminDashboard() {
                                 key={cat.id ?? cat.category}
                                 className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700"
                               >
-                                <strong>{cat.category_display || cat.category}</strong>:{" "}
-                                {cat.available_seats ?? cat.seat_count}/
+                                <strong>
+                                  {cat.category_display || cat.category}
+                                </strong>
+                                : {cat.available_seats ?? cat.seat_count}/
                                 {cat.seat_count} • {formatINR(cat.price)}
                               </span>
                             ))
@@ -1204,7 +1117,7 @@ export default function AdminDashboard() {
                     </p>
                   </div>
                   <span
-                    className={`self-start rounded-full px-2.5 py-1 font-semibold sm:self-auto ${ 
+                    className={`self-start rounded-full px-2.5 py-1 font-semibold sm:self-auto ${
                       isPaymentPaid(p)
                         ? "bg-emerald-100 text-emerald-700"
                         : "bg-amber-100 text-amber-800"
