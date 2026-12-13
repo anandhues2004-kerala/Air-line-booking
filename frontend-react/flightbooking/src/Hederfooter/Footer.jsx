@@ -9,21 +9,23 @@ function PlaneIcon({ className = "h-5 w-5" }) {
 export default function Footer() {
   return (
     <footer className="mt-auto border-t border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-8">
+      <div className="mx-auto flex max-w-7xl items-center gap-2.5 px-4 py-8">
         {/* Brand */}
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 text-white shadow-sm shadow-sky-600/30">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-red-700 text-white shadow-sm shadow-red-600/30">
           <PlaneIcon className="h-5 w-5 rotate-45" />
         </span>
-        <div>
-          <p className="text-base font-extrabold leading-tight tracking-tight text-slate-900">
-            Sky<span className="text-sky-600">Book</span>
-          </p>
-          <p className="text-xs text-slate-500">Book flights fast. Get your PNR instantly.</p>
-        </div>
+        <span className="leading-tight">
+          <span className="block text-xl font-extrabold tracking-tight text-slate-900">
+            Sky<span className="text-red-600">Book</span>
+          </span>
+          <span className="block text-[11px] font-medium text-slate-500">
+            Lowest fares. Instant PNR.
+          </span>
+        </span>
       </div>
 
       <div className="border-t border-slate-100">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-center text-xs text-slate-400 md:text-left">
+        <p className="mx-auto max-w-7xl px-4 py-4 text-center text-xs text-slate-400 md:text-left">
           © {new Date().getFullYear()} SkyBook. All rights reserved.
         </p>
       </div>
